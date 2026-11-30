@@ -14,18 +14,39 @@ static int is_targeted_label(const Inst *list, const char *label)
 {
     for (const Inst *current = list; current; current = current->next)
     {
-        if ((current->ctrl == CTRL_BRANCH ||
-             current->ctrl == CTRL_JUMP ||
-             current->ctrl == CTRL_CALL) &&
-            strcmp(current->target, label) == 0)
-        {
+        if (current->type != LINE_INSTRUCTION)
+            continue;
+
+        if (current->ctrl != CTRL_BRANCH &&
+            current->ctrl != CTRL_JUMP &&
+            current->ctrl != CTRL_CALL)
+            continue;
+
+        if (strcmp(current->target, label) == 0)
             return 1;
-        }
     }
 
     return 0;
 }
 
+static Inst *next_instruction(Inst *inst)
+{
+    while (inst && inst->type != LINE_INSTRUCTION)
+        inst = inst->next;
+
+    return inst;
+}
+
+static int has_targeted_label(const Inst *list, const Inst *inst)
+{
+    for (const Label *label = inst->labels; label; label = label->next)
+    {
+        if (is_targeted_label(list, label->name))
+            return 1;
+    }
+
+    return 0;
+}
 /* Mark the beginning of each basic block. */
 void split_blocks(Inst *list)
 {
@@ -33,22 +54,37 @@ void split_blocks(Inst *list)
         return;
 
     /* Pass 1: Clear previous block markers. */
+    Inst *first = NULL;
+
     for (Inst *current = list; current; current = current->next)
+    {
         current->block_start = 0;
 
+        if (!first && current->type == LINE_INSTRUCTION)
+            first = current;
+    }
+
+    if (!first)
+        return;
+
     /* The first instruction always starts a block. */
-    list->block_start = 1;
+    first->block_start = 1;
 
     /* Pass 2: Mark block boundaries. */
     for (Inst *current = list; current; current = current->next)
     {
-        if (current->label[0] &&
-            is_targeted_label(list, current->label))
-        {
-            current->block_start = 1;
-        }
+        if (current->type != LINE_INSTRUCTION)
+            continue;
 
-        if (is_control_transfer(current) && current->next)
-            current->next->block_start = 1;
+        if (has_targeted_label(list, current))
+            current->block_start = 1;
+
+        if (is_control_transfer(current))
+        {
+            Inst *next = next_instruction(current->next);
+
+            if (next)
+                next->block_start = 1;
+        }
     }
 }

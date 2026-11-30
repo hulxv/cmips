@@ -18,11 +18,29 @@ typedef enum
     CTRL_SYSCALL
 } CtrlType;
 
+typedef struct Label
+{
+    char name[64];
+    struct Label *next;
+} Label;
+
+typedef enum
+{
+    LINE_INSTRUCTION,
+    LINE_DIRECTIVE,
+    LINE_COMMENT,
+    LINE_BLANK,
+    LINE_LABEL
+} LineType;
+
 typedef struct Inst
 {
+    LineType type;
     int block_start;
+    int eliminated;
 
     char label[64];
+    Label *labels;
     char op[16];
 
     char operands[4][64];
@@ -37,6 +55,7 @@ typedef struct Inst
     CtrlType ctrl;
     char target[64];
 
+    char source[1024];
     char raw[512];
 
     struct Inst *prev;
@@ -45,6 +64,10 @@ typedef struct Inst
 
 Inst *read_mips(const char *path);
 
+int same_register(const char *a, const char *b);
+
 void classify_instruction(Inst *inst);
+
+void free_instructions(Inst *list);
 
 #endif

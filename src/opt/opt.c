@@ -1,4 +1,3 @@
-
 #include "opt.h"
 
 #include "blocks.h"
@@ -12,17 +11,36 @@ int optimize_memory(Inst *list)
     split_blocks(list);
 
     int total_forwarded = 0;
+    Inst *current = list;
 
-    for (Inst *start = list; start;)
+    while (current)
     {
-        Inst *end = start;
+        /* Skip non-instruction source lines. */
+        if (current->type != LINE_INSTRUCTION)
+        {
+            current = current->next;
+            continue;
+        }
 
-        while (end->next && !end->next->block_start)
-            end = end->next;
+        Inst *start = current;
+        Inst *end = current;
+
+        while (end->next)
+        {
+            Inst *next = end->next;
+
+            if (next->type == LINE_DIRECTIVE)
+                break;
+
+            if (next->type == LINE_INSTRUCTION && next->block_start)
+                break;
+
+            end = next;
+        }
 
         total_forwarded += forward_memory(start, end);
 
-        start = end->next;
+        current = end->next;
     }
 
     return total_forwarded;

@@ -7,4 +7,6 @@ main:
     sw $t3, value
     lw $t9, value
     lw $t8, value
+
+    li $v0, 10
     syscall

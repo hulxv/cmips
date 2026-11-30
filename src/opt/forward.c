@@ -34,7 +34,7 @@ static void invalidate_register(
 
     while (*current)
     {
-        if (strcmp((*current)->reg, reg) == 0)
+        if (same_register((*current)->reg, reg))
         {
             MemoryMap *removed = *current;
             *current = removed->next;
@@ -109,6 +109,17 @@ int forward_memory(Inst *block_start, Inst *block_end)
          current;
          current = current->next)
     {
+        if (current->type != LINE_INSTRUCTION)
+        {
+            if (current->type == LINE_DIRECTIVE)
+                clear_mappings(&maps);
+
+            if (current == block_end)
+                break;
+
+            continue;
+        }
+
         if (current->ctrl == CTRL_CALL ||
             current->ctrl == CTRL_RETURN ||
             current->ctrl == CTRL_SYSCALL)
@@ -138,7 +149,12 @@ int forward_memory(Inst *block_start, Inst *block_end)
 
             if (source)
             {
-                if (strcmp(source, current->dest) != 0)
+                if (same_register(source, current->dest))
+                {
+                    current->eliminated = 1;
+                    forwarded++;
+                }
+                else
                 {
                     char source_reg[8];
                     char original_addr[64];
@@ -188,6 +204,13 @@ int forward_memory(Inst *block_start, Inst *block_end)
             else if (current->dest[0])
             {
                 invalidate_register(&maps, current->dest);
+
+                if (strcmp(current->op, "lw") == 0 &&
+                    current->addr[0] &&
+                    !strchr(current->addr, '('))
+                {
+                    add_mapping(&maps, current->addr, current->dest);
+                }
             }
         }
         else if (current->dest[0])
