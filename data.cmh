@@ -1,0 +1,182 @@
+
+
+
+# ---------------------------------------------------------------------
+# Data movement
+# ---------------------------------------------------------------------
+
+template mov RM
+    lw %0, %1
+end
+
+template mov MR
+    sw %1, %0
+end
+
+template mov MI
+    li $t9, %1
+    sw $t9, %0
+end
+
+template mov RR
+    move %0, %1
+end
+
+template mov RI
+    li %0, %1
+end
+
+template lea RM
+    la %0, %1
+end
+
+
+# ---------------------------------------------------------------------
+# Arithmetic on registers and memory
+# (addu / subu / addiu never trap on overflow, like x86 add / sub)
+# ---------------------------------------------------------------------
+
+template add RM
+    lw $t9, %1
+    addu %0, %0, $t9
+end
+
+template add MR
+    lw $t9, %0
+    addu $t9, $t9, %1
+    sw $t9, %0
+end
+
+template add MI
+    lw $t9, %0
+    addiu $t9, $t9, %1
+    sw $t9, %0
+end
+
+template sub RM
+    lw $t9, %1
+    subu %0, %0, $t9
+end
+
+template sub MR
+    lw $t9, %0
+    subu $t9, $t9, %1
+    sw $t9, %0
+end
+
+
+template sub MI
+    lw $t9, %0
+    subi $t9, $t9, %1
+    sw $t9, %0
+end
+
+template inc M
+    lw $t9, %0
+    addiu $t9, $t9, 1
+    sw $t9, %0
+end
+
+template dec M
+    lw $t9, %0
+    addiu $t9, $t9, -1
+    sw $t9, %0
+end
+
+template inc R
+    addiu %0, %0, 1
+end
+
+template dec R
+    addiu %0, %0, -1
+end
+
+
+# ---------------------------------------------------------------------
+# Compare: leaves (op1 - op2) in $t8; the jumps below test $t8 against 0
+# ---------------------------------------------------------------------
+
+template cmp RR
+    subu $t8, %0, %1
+end
+
+template cmp RM
+    lw $t9, %1
+    subu $t8, %0, $t9
+end
+
+template cmp RI
+    li $t9, %1
+    subu $t8, %0, $t9
+end
+
+
+# ---------------------------------------------------------------------
+# Jumps (conditional ones read $t8 from the last cmp)
+# ---------------------------------------------------------------------
+
+template jz L
+    beqz $t8, %0
+end
+
+template jnz L
+    bnez $t8, %0
+end
+
+template jl L
+    bltz $t8, %0
+end
+
+template jg L
+    bgtz $t8, %0
+end
+
+template jle L
+    blez $t8, %0
+end
+
+template jge L
+    bgez $t8, %0
+end
+
+template jmp L
+    j %0
+end
+
+
+# ---------------------------------------------------------------------
+# Logic (extra): same shape as add RM / add MR with a different opcode
+# ---------------------------------------------------------------------
+
+template and RM
+    lw $t9, %1
+    and %0, %0, $t9
+end
+
+template and MR
+    lw $t9, %0
+    and $t9, $t9, %1
+    sw $t9, %0
+end
+
+template or RM
+    lw $t9, %1
+    or %0, %0, $t9
+end
+
+template or MR
+    lw $t9, %0
+    or $t9, $t9, %1
+    sw $t9, %0
+end
+
+template xor RM
+    lw $t9, %1
+    xor %0, %0, $t9
+end
+
+template xor MR
+    lw $t9, %0
+    xor $t9, $t9, %1
+    sw $t9, %0
+end
