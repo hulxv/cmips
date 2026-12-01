@@ -14,7 +14,7 @@ static int is_targeted_label(const Inst *list, const char *label)
 {
     for (const Inst *current = list; current; current = current->next)
     {
-        if (current->type != LINE_INSTRUCTION)
+        if (current->type != REC_INSTRUCTION)
             continue;
 
         if (current->ctrl != CTRL_BRANCH &&
@@ -31,7 +31,7 @@ static int is_targeted_label(const Inst *list, const char *label)
 
 static Inst *next_instruction(Inst *inst)
 {
-    while (inst && inst->type != LINE_INSTRUCTION)
+    while (inst && inst->type != REC_INSTRUCTION)
         inst = inst->next;
 
     return inst;
@@ -60,7 +60,7 @@ void split_blocks(Inst *list)
     {
         current->block_start = 0;
 
-        if (!first && current->type == LINE_INSTRUCTION)
+        if (!first && current->type == REC_INSTRUCTION)
             first = current;
     }
 
@@ -73,7 +73,7 @@ void split_blocks(Inst *list)
     /* Pass 2: Mark block boundaries. */
     for (Inst *current = list; current; current = current->next)
     {
-        if (current->type != LINE_INSTRUCTION)
+        if (current->type != REC_INSTRUCTION)
             continue;
 
         if (has_targeted_label(list, current))

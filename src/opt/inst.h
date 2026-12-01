@@ -26,16 +26,16 @@ typedef struct Label
 
 typedef enum
 {
-    LINE_INSTRUCTION,
-    LINE_DIRECTIVE,
-    LINE_COMMENT,
-    LINE_BLANK,
-    LINE_LABEL
-} LineType;
+    REC_INSTRUCTION,
+    REC_DIRECTIVE,
+    REC_COMMENT,
+    REC_BLANK,
+    REC_LABEL
+} RecType;
 
 typedef struct Inst
 {
-    LineType type;
+    RecType type;
     int block_start;
     int eliminated;
 

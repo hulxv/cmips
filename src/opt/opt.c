@@ -16,7 +16,7 @@ int optimize_memory(Inst *list)
     while (current)
     {
         /* Skip non-instruction source lines. */
-        if (current->type != LINE_INSTRUCTION)
+        if (current->type != REC_INSTRUCTION)
         {
             current = current->next;
             continue;
@@ -29,10 +29,10 @@ int optimize_memory(Inst *list)
         {
             Inst *next = end->next;
 
-            if (next->type == LINE_DIRECTIVE)
+            if (next->type == REC_DIRECTIVE)
                 break;
 
-            if (next->type == LINE_INSTRUCTION && next->block_start)
+            if (next->type == REC_INSTRUCTION && next->block_start)
                 break;
 
             end = next;

@@ -262,8 +262,10 @@ static int is_branch(const char *op)
     const char *branches[] = {
         "b", "beq", "bne",
         "ble", "blt", "bge", "bgt",
+        "bleu", "bltu", "bgeu", "bgtu",
         "beqz", "bnez",
         "blez", "bgtz", "bltz", "bgez",
+        "bc1t", "bc1f",
         NULL};
 
     for (int i = 0; branches[i]; i++)
@@ -471,7 +473,7 @@ void classify_instruction(Inst *inst)
 static int append_source_line(
     Inst **head,
     Inst **tail,
-    LineType type,
+    RecType type,
     const char *source)
 {
     Inst *inst = calloc(1, sizeof(*inst));
@@ -537,9 +539,9 @@ Inst *read_mips(const char *path)
         /* Preserve blank lines and comments. */
         if (*current == '\0')
         {
-            LineType type = is_blank_line(original)
-                                ? LINE_BLANK
-                                : LINE_COMMENT;
+            RecType type = is_blank_line(original)
+                                ? REC_BLANK
+                                : REC_COMMENT;
 
             if (!append_source_line(&head, &tail, type, original))
                 goto allocation_error;
@@ -561,7 +563,7 @@ Inst *read_mips(const char *path)
             if (*current == '\0')
             {
                 if (!append_source_line(
-                        &head, &tail, LINE_LABEL, original))
+                        &head, &tail, REC_LABEL, original))
                     goto allocation_error;
 
                 continue;
@@ -572,10 +574,17 @@ Inst *read_mips(const char *path)
         if (is_directive(current))
         {
             if (!append_source_line(
-                    &head, &tail, LINE_DIRECTIVE, original))
+                    &head, &tail, REC_DIRECTIVE, original))
                 goto allocation_error;
 
-            free_labels(pending_labels);
+            tail->labels = pending_labels;
+
+            if (pending_labels)
+            {
+                snprintf(tail->label, sizeof(tail->label),
+                         "%s", pending_labels->name);
+            }
+
             pending_labels = NULL;
             continue;
         }
@@ -589,7 +598,7 @@ Inst *read_mips(const char *path)
             goto allocation_error;
         }
 
-        inst->type = LINE_INSTRUCTION;
+        inst->type = REC_INSTRUCTION;
 
         snprintf(inst->source, sizeof(inst->source), "%s", original);
         snprintf(inst->raw, sizeof(inst->raw), "%s", current);

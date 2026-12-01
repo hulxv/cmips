@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 
 typedef struct MemoryMap
 {
@@ -97,10 +98,56 @@ static void clear_mappings(MemoryMap **maps)
     }
 }
 
+static int is_simple_label(const char *addr)
+{
+    if (!addr || !addr[0])
+        return 0;
+
+    if (!isalpha((unsigned char)addr[0]) && addr[0] != '_')
+        return 0;
+
+    for (const char *current = addr + 1; *current; current++)
+    {
+        if (!isalnum((unsigned char)*current) && *current != '_')
+            return 0;
+    }
+
+    return 1;
+}
+
+static int is_ambiguous_label(
+    const Inst *list,
+    const char *label)
+{
+    for (const Inst *current = list; current; current = current->next)
+    {
+        if (current->type != REC_DIRECTIVE)
+            continue;
+
+        if (!current->labels || !current->labels->next)
+            continue;
+
+        for (const Label *current_label = current->labels;
+             current_label;
+             current_label = current_label->next)
+        {
+            if (strcmp(current_label->name, label) == 0)
+                return 1;
+        }
+    }
+
+    return 0;
+}
+
 int forward_memory(Inst *block_start, Inst *block_end)
 {
     if (!block_start || !block_end)
         return 0;
+
+    Inst *list_head = block_start;
+
+    while (list_head->prev)
+        list_head = list_head->prev;
 
     MemoryMap *maps = NULL;
     int forwarded = 0;
@@ -109,9 +156,9 @@ int forward_memory(Inst *block_start, Inst *block_end)
          current;
          current = current->next)
     {
-        if (current->type != LINE_INSTRUCTION)
+        if (current->type != REC_INSTRUCTION)
         {
-            if (current->type == LINE_DIRECTIVE)
+            if (current->type == REC_DIRECTIVE)
                 clear_mappings(&maps);
 
             if (current == block_end)
@@ -129,8 +176,8 @@ int forward_memory(Inst *block_start, Inst *block_end)
         else if (current->mem == MEM_STORE)
         {
             if (strcmp(current->op, "sw") == 0 &&
-                current->addr[0] &&
-                !strchr(current->addr, '(') &&
+                is_simple_label(current->addr) &&
+                !is_ambiguous_label(list_head, current->addr) &&
                 current->uses[0][0])
             {
                 add_mapping(&maps, current->addr, current->uses[0]);
@@ -142,8 +189,15 @@ int forward_memory(Inst *block_start, Inst *block_end)
         }
         else if (current->mem == MEM_LOAD)
         {
+            int trackable_addr =
+                is_simple_label(current->addr) &&
+                !is_ambiguous_label(list_head, current->addr);
+
+            if (!trackable_addr)
+                clear_mappings(&maps);
+
             const char *source =
-                strcmp(current->op, "lw") == 0
+                strcmp(current->op, "lw") == 0 && trackable_addr
                     ? find_mapping(maps, current->addr)
                     : NULL;
 
@@ -205,9 +259,7 @@ int forward_memory(Inst *block_start, Inst *block_end)
             {
                 invalidate_register(&maps, current->dest);
 
-                if (strcmp(current->op, "lw") == 0 &&
-                    current->addr[0] &&
-                    !strchr(current->addr, '('))
+                if (strcmp(current->op, "lw") == 0 && trackable_addr)
                 {
                     add_mapping(&maps, current->addr, current->dest);
                 }
