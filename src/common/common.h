@@ -28,4 +28,16 @@ typedef struct {
 typedef enum { LINE_CODE, LINE_DIRECTIVE, LINE_INST_START,
                LINE_INST_BODY, LINE_INST_END, LINE_INCLUDE } LineType;
 
+/* Command line options shared by unfold and opt. Only the fields the
+ * template engine needs so far; the driver adds the rest. */
+#define MAX_DIRS 16
+
+typedef struct {
+    const char *include_dirs[MAX_DIRS];   /* -I, in order          */
+    int         ninclude;
+    const char *rt_dir;                   /* -L, default "rt"      */
+    int         werror;                   /* -Werror               */
+    int         no_warn;                  /* -w                    */
+} Options;
+
 #endif
