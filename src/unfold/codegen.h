@@ -1,4 +1,36 @@
 #ifndef CISCIFY_CODEGEN_H
 #define CISCIFY_CODEGEN_H
 
+#include <stdio.h>
+
+#include "common/common.h"
+
+/* Call once per program before the first expand_line. `src_file` is used
+ * in error messages. When `lst` is not NULL the listing header is
+ * written to it. */
+void codegen_begin(const char *src_file, FILE *lst);
+
+/* Pass 2 for one line. Call it for LINE_CODE and LINE_DIRECTIVE lines
+ * only (.inst blocks and .include lines are left out of the output).
+ *   - not an instruction (directive, label alone, blank, comment):
+ *     copied unchanged
+ *   - CISC instruction: label on its own line, "# line N: ...", the
+ *     scaled-index line, the filled template, the post-increment line
+ *   - real MIPS (no template with that name): copied unchanged
+ * Errors go through diag. `lst` may be NULL. */
+void expand_line(const Line *l, FILE *out, FILE *lst);
+
+/* Append every helper used so far, in order of first use, after a
+ * "# ---- helpers ----" line. Each one is <rt_dir>/<name>.s. */
+void append_helpers(FILE *out, const char *rt_dir);
+
+/* The totals at the end of the listing. Call after append_helpers. */
+void write_listing_totals(FILE *lst);
+
+/* Number of real instructions MARS makes from one MIPS line:
+ * la = 2, lw/sw with a label = 2, with label(reg) = 3, li outside 16 bits
+ * = 2, everything else 1. Labels, directives, comments and blank lines
+ * are 0. */
+int mips_cost(const char *mips_line);
+
 #endif
