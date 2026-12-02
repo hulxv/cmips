@@ -12,6 +12,7 @@ typedef struct {
     char prefix[64];    /* line before, e.g. "sll $t8, $t0, 2"      */
     char suffix[64];    /* line after,  e.g. "addiu $s0, $s0, 4"    */
     int  cisc_bytes;
+    int  col;           /* column in the source line, from 1        */
 } Operand;
 
 typedef struct {
@@ -19,6 +20,7 @@ typedef struct {
     char    raw[512];
     char    label[64];
     char    op[16];
+    int     op_col;     /* column of the mnemonic, from 1           */
     int     nops;
     Operand ops[4];
 } Line;
