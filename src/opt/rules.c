@@ -4,46 +4,294 @@
 #include "opt.h"
 
 #include <ctype.h>
-#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+/* Safety net against a rule set that never reaches a fixed point. */
 #define MAX_PASSES 100
+
+/* Longest chain of "L1: j L2" jumps jump-chain follows before giving up.
+ * Reaching it means the jumps form a cycle. */
+#define MAX_CHAIN 64
+
+/* ---- Helpers shared by the rules -------------------------------------- */
+
+static int is_reg(const char *text)
+{
+    return text && text[0] == '$' && text[1] != '\0';
+}
+
+static int is_sp(const char *reg)
+{
+    return is_reg(reg) && same_register(reg, "$sp");
+}
+
+static int in_list(const char *op, const char *const *list)
+{
+    for (; *list; list++)
+    {
+        if (strcmp(op, *list) == 0)
+            return 1;
+    }
+
+    return 0;
+}
+
+/* Does the instruction read `reg`? Only meaningful for instructions the
+ * classifier fills `uses` for completely (see pure_ops and store_ops). */
+static int reads_reg(const Inst *inst, const char *reg)
+{
+    for (int i = 0; i < 3; i++)
+    {
+        if (inst->uses[i][0] && same_register(inst->uses[i], reg))
+            return 1;
+    }
+
+    return 0;
+}
+
+static int has_label(const Inst *inst, const char *name)
+{
+    for (const Label *label = inst->labels; label; label = label->next)
+    {
+        if (strcmp(label->name, name) == 0)
+            return 1;
+    }
+
+    return 0;
+}
+
+/* Parse a decimal or 0x-prefixed integer. Anything else is rejected,
+ * including "010", which could be octal or decimal depending on the
+ * assembler. */
+static int parse_imm(const char *text, long long *value)
+{
+    const char *p = text;
+    int negative = 0;
+    int base = 10;
+    long long result = 0;
+
+    if (!p || !*p)
+        return 0;
+
+    if (*p == '-' || *p == '+')
+    {
+        negative = (*p == '-');
+        p++;
+    }
+
+    if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X'))
+    {
+        base = 16;
+        p += 2;
+    }
+    else if (p[0] == '0' && p[1] != '\0')
+    {
+        return 0;
+    }
+
+    if (!*p)
+        return 0;
+
+    for (; *p; p++)
+    {
+        int digit;
+
+        if (*p >= '0' && *p <= '9')
+            digit = *p - '0';
+        else if (base == 16 && tolower((unsigned char)*p) >= 'a' &&
+                 tolower((unsigned char)*p) <= 'f')
+            digit = tolower((unsigned char)*p) - 'a' + 10;
+        else
+            return 0;
+
+        result = result * base + digit;
+
+        if (result > 0xFFFFFFFFLL)
+            return 0;
+    }
+
+    *value = negative ? -result : result;
+    return 1;
+}
+
+static int fits_imm16(long long value)
+{
+    return value >= -32768 && value <= 32767;
+}
+
+/* Parse "off(base)" or "(base)". Labels and "label+off" are rejected. */
+static int parse_mem(const char *text, long long *offset,
+                     char *base, size_t base_size)
+{
+    const char *open = strchr(text, '(');
+    const char *close = strchr(text, ')');
+    char prefix[64];
+    size_t prefix_len;
+    size_t base_len;
+
+    if (!open || !close || close < open || close[1] != '\0')
+        return 0;
+
+    prefix_len = (size_t)(open - text);
+    base_len = (size_t)(close - open - 1);
+
+    if (prefix_len >= sizeof(prefix) || base_len == 0 ||
+        base_len >= base_size)
+        return 0;
+
+    memcpy(prefix, text, prefix_len);
+    prefix[prefix_len] = '\0';
+
+    if (prefix_len == 0)
+        *offset = 0;
+    else if (!parse_imm(prefix, offset))
+        return 0;
+
+    memcpy(base, open + 1, base_len);
+    base[base_len] = '\0';
+
+    return is_reg(base);
+}
+
+/* Replace the text of an instruction and refresh every field derived from
+ * it (op, operands, dest, uses, mem, addr, ctrl, target) by running the
+ * project's own classifier again. Labels and block_start are kept. */
+static void rewrite_inst(Inst *inst, const char *text)
+{
+    snprintf(inst->raw, sizeof(inst->raw), "%s", text);
+
+    inst->op[0] = '\0';
+    inst->operand_count = 0;
+    memset(inst->operands, 0, sizeof(inst->operands));
+    memset(inst->dest, 0, sizeof(inst->dest));
+    memset(inst->uses, 0, sizeof(inst->uses));
+    inst->mem = MEM_NONE;
+    inst->addr[0] = '\0';
+    inst->ctrl = CTRL_NORMAL;
+    inst->target[0] = '\0';
+
+    classify_instruction(inst);
+}
+
+/* addiu R,R,imm with a register-to-itself form and a 16-bit immediate. */
+static int is_self_addiu(const Inst *inst, long long *imm)
+{
+    if (strcmp(inst->op, "addiu") != 0 || inst->operand_count != 3)
+        return 0;
+
+    if (!is_reg(inst->operands[0]) || !is_reg(inst->operands[1]) ||
+        !same_register(inst->operands[0], inst->operands[1]))
+        return 0;
+
+    return parse_imm(inst->operands[2], imm) && fits_imm16(*imm);
+}
+
+/* ---- Labels that are used in ways split_blocks() does not see --------- */
+
+static int is_ident_char(char c)
+{
+    return isalnum((unsigned char)c) || c == '_' || c == '.' || c == '$';
+}
+
+/* Is `name` present in `text` as a whole identifier? */
+static int mentions(const char *text, const char *name)
+{
+    size_t len = strlen(name);
+
+    if (len == 0)
+        return 0;
+
+    for (const char *p = strstr(text, name); p; p = strstr(p + 1, name))
+    {
+        int before = (p == text) || !is_ident_char(p[-1]);
+        int after = !is_ident_char(p[len]);
+
+        if (before && after)
+            return 1;
+    }
+
+    return 0;
+}
+
+/* Is the label named anywhere other than its own definition: as an operand
+ * (la, lw, branch, jump, ...) or inside a directive (.word, .globl, ...)?
+ * split_blocks() only counts branch, jump and call targets, so a label taken
+ * with "la" and reached later through "jr" would look unused to it. */
+static int label_referenced(const Inst *head, const char *name)
+{
+    for (const Inst *node = head; node; node = node->next)
+    {
+        if (node->type == REC_INSTRUCTION)
+        {
+            for (int i = 0; i < node->operand_count; i++)
+            {
+                if (mentions(node->operands[i], name))
+                    return 1;
+            }
+        }
+        else if (node->type == REC_DIRECTIVE)
+        {
+            const char *body = node->source;
+            const char *colon = strchr(body, ':');
+            const char *dot = strchr(body, '.');
+
+            /* Skip the label this directive line defines. */
+            if (colon && dot && colon < dot)
+                body = colon + 1;
+
+            if (mentions(body, name))
+                return 1;
+        }
+    }
+
+    return 0;
+}
+
+/* Can another path enter the code at `inst`? */
+static int is_entry_point(const Inst *head, const Inst *inst)
+{
+    if (inst->block_start)
+        return 1;
+
+    for (const Label *label = inst->labels; label; label = label->next)
+    {
+        if (label_referenced(head, label->name))
+            return 1;
+    }
+
+    return 0;
+}
+
+/* ---- Rule switches ---------------------------------------------------- */
 
 static int match_push_pop(Inst *at);
 static void rewrite_push_pop(Inst *at);
-
 static int match_stack_merge(Inst *at);
-static void rewrite_stack_merge(Inst *at);
-
 static int match_fold(Inst *at);
-static void rewrite_fold(Inst *at);
-
-static int match_noop(Inst *at);
-static void rewrite_noop(Inst *at);
-
+static void rewrite_addiu_pair(Inst *at);
+static int match_no_op(Inst *at);
 static int match_dead_scratch(Inst *at);
-static void rewrite_dead_scratch(Inst *at);
-
+static void rewrite_delete_self(Inst *at);
 static int match_jump_next(Inst *at);
-static void rewrite_jump_next(Inst *at);
-
 static int match_jump_chain(Inst *at);
 static void rewrite_jump_chain(Inst *at);
 
-
+/*
+ * Built-in rule table, terminated by an entry with a NULL name.
+ * Rules are tried in this order on every instruction; the first one that
+ * matches rewrites it.
+ */
 static Rule builtin_rules[] = {
     {"push-pop", match_push_pop, rewrite_push_pop, 1},
-    {"stack-merge", match_stack_merge, rewrite_stack_merge, 1},
-    {"fold", match_fold, rewrite_fold, 1},
-    {"no-op", match_noop, rewrite_noop, 1},
-    {"dead-scratch", match_dead_scratch, rewrite_dead_scratch, 1},
-    {"jump-next", match_jump_next, rewrite_jump_next, 1},
+    {"stack-merge", match_stack_merge, rewrite_addiu_pair, 1},
+    {"fold", match_fold, rewrite_addiu_pair, 1},
+    {"no-op", match_no_op, rewrite_delete_self, 1},
+    {"dead-scratch", match_dead_scratch, rewrite_delete_self, 1},
+    {"jump-next", match_jump_next, rewrite_delete_self, 1},
     {"jump-chain", match_jump_chain, rewrite_jump_chain, 1},
     {NULL, NULL, NULL, 0}};
-
-/* ---- Rule switches ---------------------------------------------------- */
 
 static Rule *find_rule(const char *name)
 {
@@ -83,225 +331,11 @@ int rules_is_enabled(const char *name)
     return rule ? rule->enabled : -1;
 }
 
-/* ---- Helpers ---------------------------------------------------------- */
+/* ---- List helpers ----------------------------------------------------- */
 
 static int is_live_instruction(const Inst *inst)
 {
-    return inst && inst->type == REC_INSTRUCTION && !inst->eliminated;
-}
-
-static Inst *get_list_head(Inst *node)
-{
-    while (node && node->prev)
-        node = node->prev;
-
-    return node;
-}
-
-static int is_reg_operand(const char *op)
-{
-    return op && op[0] == '$' && op[1] != '\0';
-}
-
-static int is_scratch_reg(const char *reg)
-{
-    return same_register(reg, "$t8") || same_register(reg, "$t9");
-}
-
-/* Parse a signed 16-bit integer immediate (decimal or 0x hex). */
-static int parse_imm16(const char *text, long *out)
-{
-    if (!text || !text[0] || !out)
-        return 0;
-
-    char *end = NULL;
-    long val = strtol(text, &end, 0);
-
-    if (end == text || *end != '\0')
-        return 0;
-
-    if (val < -32768L || val > 32767L)
-        return 0;
-
-    *out = val;
-    return 1;
-}
-
-static int fits_imm16(long val)
-{
-    return val >= -32768L && val <= 32767L;
-}
-
-/* Check whether `addr` refers to 0($sp) (or ($sp) / 0($29)). */
-static int is_zero_sp(const char *addr)
-{
-    if (!addr || !addr[0])
-        return 0;
-
-    const char *open = strchr(addr, '(');
-    const char *close = open ? strchr(open, ')') : NULL;
-
-    if (!open || !close || close[1] != '\0')
-        return 0;
-
-    if (open > addr)
-    {
-        size_t prefix_len = (size_t)(open - addr);
-        char prefix[32];
-
-        if (prefix_len >= sizeof(prefix))
-            return 0;
-
-        memcpy(prefix, addr, prefix_len);
-        prefix[prefix_len] = '\0';
-
-        long offset = 0;
-        if (!parse_imm16(prefix, &offset) || offset != 0)
-            return 0;
-    }
-
-    char base[16];
-    size_t base_len = (size_t)(close - open - 1);
-
-    if (base_len == 0 || base_len >= sizeof(base))
-        return 0;
-
-    memcpy(base, open + 1, base_len);
-    base[base_len] = '\0';
-
-    return same_register(base, "$sp");
-}
-
-/* Update `inst->raw` and re-classify all IR metadata cleanly so subsequent
- * passes see accurate operands, destination, uses, memory, and control info. */
-static void rewrite_inst(Inst *inst, const char *fmt, ...)
-{
-    va_list args;
-    va_start(args, fmt);
-    vsnprintf(inst->raw, sizeof(inst->raw), fmt, args);
-    va_end(args);
-
-    inst->op[0] = '\0';
-    inst->operand_count = 0;
-    memset(inst->operands, 0, sizeof(inst->operands));
-    memset(inst->dest, 0, sizeof(inst->dest));
-    memset(inst->uses, 0, sizeof(inst->uses));
-    inst->mem = MEM_NONE;
-    inst->addr[0] = '\0';
-    inst->ctrl = CTRL_NORMAL;
-    inst->target[0] = '\0';
-
-    classify_instruction(inst);
-}
-
-static int label_list_contains(const Label *labels, const char *name)
-{
-    for (const Label *lbl = labels; lbl; lbl = lbl->next)
-    {
-        if (strcmp(lbl->name, name) == 0)
-            return 1;
-    }
-
-    return 0;
-}
-
-/* Check whether a REC_LABEL node defines `name` (handles multi-line label
- * nodes produced when a deleted instruction carried several labels). */
-static int label_node_contains(const Inst *node, const char *name)
-{
-    if (!node || node->type != REC_LABEL || !name || !name[0])
-        return 0;
-
-    const char *cursor = node->source;
-
-    while (*cursor)
-    {
-        while (*cursor && isspace((unsigned char)*cursor))
-            cursor++;
-
-        char parsed[64];
-        size_t len = 0;
-
-        while (cursor[len] && cursor[len] != ':' &&
-               cursor[len] != '\n' && len + 1 < sizeof(parsed))
-        {
-            parsed[len] = cursor[len];
-            len++;
-        }
-
-        parsed[len] = '\0';
-
-        if (cursor[len] == ':' && strcmp(parsed, name) == 0)
-            return 1;
-
-        const char *eol = strchr(cursor, '\n');
-        if (!eol)
-            break;
-
-        cursor = eol + 1;
-    }
-
-    return 0;
-}
-
-static int is_label_targeted(const Inst *list_head, const char *name)
-{
-    for (const Inst *cur = list_head; cur; cur = cur->next)
-    {
-        if (!is_live_instruction(cur))
-            continue;
-
-        if (cur->ctrl != CTRL_BRANCH &&
-            cur->ctrl != CTRL_JUMP &&
-            cur->ctrl != CTRL_CALL)
-            continue;
-
-        if (strcmp(cur->target, name) == 0)
-            return 1;
-    }
-
-    return 0;
-}
-
-/* Check whether a REC_LABEL node carries any label referenced by a branch,
- * jump, or call anywhere in the program. */
-static int has_any_targeted_label_in_node(const Inst *list_head,
-                                          const Inst *label_node)
-{
-    if (!label_node || label_node->type != REC_LABEL)
-        return 0;
-
-    const char *cursor = label_node->source;
-
-    while (*cursor)
-    {
-        while (*cursor && isspace((unsigned char)*cursor))
-            cursor++;
-
-        char parsed[64];
-        size_t len = 0;
-
-        while (cursor[len] && cursor[len] != ':' &&
-               cursor[len] != '\n' && len + 1 < sizeof(parsed))
-        {
-            parsed[len] = cursor[len];
-            len++;
-        }
-
-        parsed[len] = '\0';
-
-        if (cursor[len] == ':' && parsed[0] &&
-            is_label_targeted(list_head, parsed))
-            return 1;
-
-        const char *eol = strchr(cursor, '\n');
-        if (!eol)
-            break;
-
-        cursor = eol + 1;
-    }
-
-    return 0;
+    return inst->type == REC_INSTRUCTION && !inst->eliminated;
 }
 
 Inst *next_live(Inst *at)
@@ -354,60 +388,57 @@ static int is_pointer_store(const Inst *inst)
     if (!inst->addr[0])
         return 1;
 
-    const char *open = strchr(inst->addr, '(');
-
-    if (!open)
+    if (!strchr(inst->addr, '('))
         return 0; /* plain label: a known variable */
 
+    long long offset;
     char base[8];
-    const char *close = strchr(open, ')');
-    size_t len = close ? (size_t)(close - open - 1) : 0;
 
-    if (len == 0 || len >= sizeof(base))
+    if (!parse_mem(inst->addr, &offset, base, sizeof(base)))
         return 1;
 
-    memcpy(base, open + 1, len);
-    base[len] = '\0';
-
-    return !same_register(base, "$sp");
+    return !is_sp(base);
 }
 
 int is_safe(Inst *from, Inst *to)
 {
+    const Inst *head = from;
+
     if (!from || !to)
         return 0;
 
     if (from == to)
         return 1;
 
-    const Inst *list_head = get_list_head(from);
+    while (head->prev)
+        head = head->prev;
 
     for (Inst *current = from->next; current; current = current->next)
     {
         if (current->type == REC_DIRECTIVE)
             return 0;
 
-        if (current->type == REC_LABEL &&
-            has_any_targeted_label_in_node(list_head, current))
-            return 0;
-
-        if (is_live_instruction(current))
+        if (current->type == REC_INSTRUCTION)
         {
-            /* A label that something jumps to (or the start of a block). */
-            if (current->block_start)
+            /* Another path can arrive here. Deleted instructions count
+             * too: their labels have not moved to a live one yet. */
+            if (is_entry_point(head, current))
                 return 0;
 
-            if (current->ctrl == CTRL_CALL ||
-                current->ctrl == CTRL_RETURN ||
-                current->ctrl == CTRL_SYSCALL)
-                return 0;
+            if (is_live_instruction(current))
+            {
+                if (current->ctrl == CTRL_CALL ||
+                    current->ctrl == CTRL_RETURN ||
+                    current->ctrl == CTRL_SYSCALL)
+                    return 0;
 
-            if (is_pointer_store(current))
-                return 0;
+                if (is_pointer_store(current))
+                    return 0;
 
-            /* A branch or jump before `to` ends the block. */
-            if (current != to && current->ctrl != CTRL_NORMAL)
-                return 0;
+                /* A branch or jump before `to` ends the block. */
+                if (current != to && current->ctrl != CTRL_NORMAL)
+                    return 0;
+            }
         }
 
         if (current == to)
@@ -417,514 +448,365 @@ int is_safe(Inst *from, Inst *to)
     return 0; /* `to` is not after `from` */
 }
 
-/* ---- Peephole Rules (Issue #5) ---------------------------------------- */
+/* ---- Rules ------------------------------------------------------------ */
 
-/*
- * Rule: push-pop
- * Pattern:
- *   addiu $sp, $sp, -4
- *   sw    R, 0($sp)
- *   lw    S, 0($sp)
- *   addiu $sp, $sp, 4
- * Rewrites to:
- *   move  S, R
- */
-static int match_push_pop_seq(Inst *i1, Inst **out_i2, Inst **out_i3,
-                              Inst **out_i4)
+/* Deleting rules share one rewrite: the matched instruction just goes. */
+static void rewrite_delete_self(Inst *at)
 {
-    if (!is_live_instruction(i1) || strcmp(i1->op, "addiu") != 0 ||
-        i1->operand_count != 3)
-        return 0;
-
-    long imm1 = 0;
-    if (!same_register(i1->operands[0], "$sp") ||
-        !same_register(i1->operands[1], "$sp") ||
-        !parse_imm16(i1->operands[2], &imm1) || imm1 != -4)
-        return 0;
-
-    Inst *i2 = next_live(i1);
-    if (!i2 || !is_safe(i1, i2) || strcmp(i2->op, "sw") != 0 ||
-        i2->operand_count != 2)
-        return 0;
-
-    if (!is_reg_operand(i2->operands[0]) ||
-        same_register(i2->operands[0], "$sp") ||
-        !is_zero_sp(i2->operands[1]))
-        return 0;
-
-    Inst *i3 = next_live(i2);
-    if (!i3 || !is_safe(i2, i3) || strcmp(i3->op, "lw") != 0 ||
-        i3->operand_count != 2)
-        return 0;
-
-    if (!is_reg_operand(i3->operands[0]) ||
-        same_register(i3->operands[0], "$sp") ||
-        !is_zero_sp(i3->operands[1]))
-        return 0;
-
-    Inst *i4 = next_live(i3);
-    if (!i4 || !is_safe(i3, i4) || strcmp(i4->op, "addiu") != 0 ||
-        i4->operand_count != 3)
-        return 0;
-
-    long imm4 = 0;
-    if (!same_register(i4->operands[0], "$sp") ||
-        !same_register(i4->operands[1], "$sp") ||
-        !parse_imm16(i4->operands[2], &imm4) || imm4 != 4)
-        return 0;
-
-    if (out_i2)
-        *out_i2 = i2;
-    if (out_i3)
-        *out_i3 = i3;
-    if (out_i4)
-        *out_i4 = i4;
-
-    return 1;
-}
-
-static int match_push_pop(Inst *at)
-{
-    return match_push_pop_seq(at, NULL, NULL, NULL);
-}
-
-static void rewrite_push_pop(Inst *at)
-{
-    Inst *i2 = NULL;
-    Inst *i3 = NULL;
-    Inst *i4 = NULL;
-
-    if (!match_push_pop_seq(at, &i2, &i3, &i4))
-        return;
-
-    char reg_r[64];
-    char reg_s[64];
-
-    snprintf(reg_r, sizeof(reg_r), "%s", i2->operands[0]);
-    snprintf(reg_s, sizeof(reg_s), "%s", i3->operands[0]);
-
-    rewrite_inst(at, "move %s, %s", reg_s, reg_r);
-    delete_inst(i2);
-    delete_inst(i3);
-    delete_inst(i4);
+    delete_inst(at);
 }
 
 /*
- * Rule: stack-merge
- * Pattern:
- *   addiu $sp, $sp, A
- *   addiu $sp, $sp, B
- * Rewrites to:
- *   addiu $sp, $sp, A+B   (when A+B fits in signed 16-bit immediate)
+ * stack-merge / fold
+ *
+ *   addiu $sp, $sp, -4        addiu $sp, $sp, -8
+ *   addiu $sp, $sp, -4   ->
+ *
+ * Two consecutive "addiu R,R,imm" on the same register become one. The sum
+ * must fit in 16 bits, otherwise the merged instruction cannot be encoded.
+ * addiu never traps and wraps modulo 2^32, so (R + A) + B == R + (A + B).
+ * stack-merge handles R == $sp and fold every other register, so the two
+ * switches stay independent.
  */
-static int match_stack_merge_pair(Inst *i1, Inst **out_i2, long *out_sum)
+static int match_addiu_pair(Inst *at, int want_sp)
 {
-    if (!is_live_instruction(i1) || strcmp(i1->op, "addiu") != 0 ||
-        i1->operand_count != 3)
+    long long a;
+    long long b;
+    Inst *next;
+
+    if (!is_self_addiu(at, &a) || is_sp(at->operands[0]) != want_sp)
         return 0;
 
-    long a = 0;
-    if (!same_register(i1->operands[0], "$sp") ||
-        !same_register(i1->operands[1], "$sp") ||
-        !parse_imm16(i1->operands[2], &a))
+    next = next_live(at);
+
+    if (!next || !is_self_addiu(next, &b))
         return 0;
 
-    Inst *i2 = next_live(i1);
-    if (!i2 || !is_safe(i1, i2) || strcmp(i2->op, "addiu") != 0 ||
-        i2->operand_count != 3)
+    if (!same_register(at->operands[0], next->operands[0]))
         return 0;
 
-    long b = 0;
-    if (!same_register(i2->operands[0], "$sp") ||
-        !same_register(i2->operands[1], "$sp") ||
-        !parse_imm16(i2->operands[2], &b))
+    if (!is_safe(at, next))
         return 0;
 
-    long sum = a + b;
-    if (!fits_imm16(sum))
-        return 0;
-
-    if (out_i2)
-        *out_i2 = i2;
-    if (out_sum)
-        *out_sum = sum;
-
-    return 1;
+    return fits_imm16(a + b);
 }
 
 static int match_stack_merge(Inst *at)
 {
-    return match_stack_merge_pair(at, NULL, NULL);
-}
-
-static void rewrite_stack_merge(Inst *at)
-{
-    Inst *i2 = NULL;
-    long sum = 0;
-
-    if (!match_stack_merge_pair(at, &i2, &sum))
-        return;
-
-    rewrite_inst(at, "addiu $sp, $sp, %ld", sum);
-    delete_inst(i2);
-}
-
-/*
- * Rule: fold
- * Pattern:
- *   addiu R, R, A
- *   addiu R, R, B
- * Rewrites to:
- *   addiu R, R, A+B   (for non-$sp registers when A+B fits in 16 bits)
- */
-static int match_fold_pair(Inst *i1, Inst **out_i2, long *out_sum)
-{
-    if (!is_live_instruction(i1) || strcmp(i1->op, "addiu") != 0 ||
-        i1->operand_count != 3)
-        return 0;
-
-    if (!is_reg_operand(i1->operands[0]) ||
-        !same_register(i1->operands[0], i1->operands[1]) ||
-        same_register(i1->operands[0], "$sp") ||
-        same_register(i1->operands[0], "$zero"))
-        return 0;
-
-    long a = 0;
-    if (!parse_imm16(i1->operands[2], &a))
-        return 0;
-
-    Inst *i2 = next_live(i1);
-    if (!i2 || !is_safe(i1, i2) || strcmp(i2->op, "addiu") != 0 ||
-        i2->operand_count != 3)
-        return 0;
-
-    if (!same_register(i2->operands[0], i1->operands[0]) ||
-        !same_register(i2->operands[1], i1->operands[0]))
-        return 0;
-
-    long b = 0;
-    if (!parse_imm16(i2->operands[2], &b))
-        return 0;
-
-    long sum = a + b;
-    if (!fits_imm16(sum))
-        return 0;
-
-    if (out_i2)
-        *out_i2 = i2;
-    if (out_sum)
-        *out_sum = sum;
-
-    return 1;
+    return match_addiu_pair(at, 1);
 }
 
 static int match_fold(Inst *at)
 {
-    return match_fold_pair(at, NULL, NULL);
+    return match_addiu_pair(at, 0);
 }
 
-static void rewrite_fold(Inst *at)
+static void rewrite_addiu_pair(Inst *at)
 {
-    Inst *i2 = NULL;
-    long sum = 0;
+    long long a;
+    long long b;
+    char text[512];
+    Inst *next = next_live(at);
 
-    if (!match_fold_pair(at, &i2, &sum))
+    if (!next || !is_self_addiu(at, &a) || !is_self_addiu(next, &b))
         return;
 
-    char reg[64];
-    snprintf(reg, sizeof(reg), "%s", at->operands[0]);
+    snprintf(text, sizeof(text), "addiu %s, %s, %lld",
+             at->operands[0], at->operands[1], a + b);
 
-    rewrite_inst(at, "addiu %s, %s, %ld", reg, reg, sum);
-    delete_inst(i2);
+    rewrite_inst(at, text);
+    delete_inst(next);
 }
 
 /*
- * Rule: no-op
- * Pattern:
- *   move R, R
- *   addiu R, R, 0   (also addi / subi R, R, 0)
- * Rewrites to:
- *   (deleted)
+ * no-op
+ *
+ *   move $t0, $t0        (deleted)
+ *   addiu $t0, $t0, 0    (deleted)
  */
-static int match_noop(Inst *at)
+static int match_no_op(Inst *at)
 {
-    if (!is_live_instruction(at))
-        return 0;
+    long long imm;
 
-    if (strcmp(at->op, "move") == 0 && at->operand_count == 2)
+    if (strcmp(at->op, "move") == 0)
     {
-        return is_reg_operand(at->operands[0]) &&
+        return at->operand_count == 2 &&
+               is_reg(at->operands[0]) && is_reg(at->operands[1]) &&
                same_register(at->operands[0], at->operands[1]);
     }
 
-    if ((strcmp(at->op, "addiu") == 0 ||
-         strcmp(at->op, "addi") == 0 ||
-         strcmp(at->op, "subi") == 0) &&
-        at->operand_count == 3)
-    {
-        long imm = 0;
-        return is_reg_operand(at->operands[0]) &&
-               same_register(at->operands[0], at->operands[1]) &&
-               parse_imm16(at->operands[2], &imm) && imm == 0;
-    }
-
-    return 0;
-}
-
-static void rewrite_noop(Inst *at)
-{
-    delete_inst(at);
+    return is_self_addiu(at, &imm) && imm == 0;
 }
 
 /*
- * Rule: dead-scratch
- * Pattern:
- *   $t8 or $t9 written twice in the same basic block before any read.
- * Rewrites to:
- *   first write deleted
+ * push-pop
+ *
+ *   addiu $sp, $sp, -4
+ *   sw    $s0, 0($sp)          move $s1, $s0
+ *   lw    $s1, 0($sp)     ->
+ *   addiu $sp, $sp, 4
+ *
+ * The four instructions must be consecutive, with no used label inside
+ * (is_safe). Neither register may be $sp: the store writes the already
+ * lowered $sp, so "sw $sp, 0($sp)" stores $sp-4 and a move would copy $sp.
+ *
+ * Assumption: the program never reads the slot below $sp after the pop and
+ * the original push would not have faulted (misaligned or unmapped $sp).
+ * The MIPS o32 ABI has no red zone, so correct programs do not read below
+ * $sp, but a program that relied on a faulting push is not preserved.
  */
-static int inst_reads_register(const Inst *inst, const char *reg)
+static int is_stack_slot(const Inst *inst, const char *op)
 {
-    for (int i = 0; i < 3; i++)
-    {
-        if (inst->uses[i][0] && same_register(inst->uses[i], reg))
-            return 1;
-    }
+    long long offset;
+    char base[8];
 
-    /* Conservative check on operands in case of fallback classification. */
-    for (int i = 0; i < inst->operand_count; i++)
-    {
-        if (i == 0 && inst->dest[0] &&
-            same_register(inst->operands[0], inst->dest))
-            continue;
+    if (strcmp(inst->op, op) != 0 || inst->operand_count != 2 ||
+        !is_reg(inst->operands[0]))
+        return 0;
 
-        if (is_reg_operand(inst->operands[i]) &&
-            same_register(inst->operands[i], reg))
-            return 1;
-    }
+    return parse_mem(inst->operands[1], &offset, base, sizeof(base)) &&
+           offset == 0 && is_sp(base);
+}
 
-    return 0;
+static int match_push_pop(Inst *at)
+{
+    long long amount;
+    Inst *store = next_live(at);
+    Inst *load = store ? next_live(store) : NULL;
+    Inst *pop = load ? next_live(load) : NULL;
+
+    if (!is_self_addiu(at, &amount) || amount != -4 ||
+        !is_sp(at->operands[0]))
+        return 0;
+
+    if (!pop || !is_stack_slot(store, "sw") || !is_stack_slot(load, "lw"))
+        return 0;
+
+    if (!is_self_addiu(pop, &amount) || amount != 4 ||
+        !is_sp(pop->operands[0]))
+        return 0;
+
+    if (is_sp(store->operands[0]) || is_sp(load->operands[0]))
+        return 0;
+
+    return is_safe(at, pop);
+}
+
+static void rewrite_push_pop(Inst *at)
+{
+    char text[512];
+    Inst *store = next_live(at);
+    Inst *load = store ? next_live(store) : NULL;
+    Inst *pop = load ? next_live(load) : NULL;
+
+    if (!pop)
+        return;
+
+    snprintf(text, sizeof(text), "move %s, %s",
+             load->operands[0], store->operands[0]);
+
+    rewrite_inst(at, text);
+    delete_inst(store);
+    delete_inst(load);
+    delete_inst(pop);
+}
+
+/*
+ * dead-scratch
+ *
+ *   li $t9, 1            (deleted: $t9 is rewritten before anyone reads it)
+ *   li $t9, 2
+ *
+ * Only $t8 and $t9, the registers the tool reserves for itself. The scan
+ * runs forward inside one block (is_safe) and stops, keeping the write, at
+ * the first instruction it cannot reason about: a branch, call, syscall,
+ * pointer store, used label, or any opcode the classifier does not fully
+ * describe.
+ *
+ * The deleted instruction must be a plain register write that cannot trap
+ * and cannot fault. Loads are never deleted: a load from a bad address
+ * raises an exception, and deleting it would hide that. A load that
+ * memory forwarding already turned into a move is deleted normally.
+ */
+static const char *const pure_ops[] = {
+    "move", "li", "la", "lui",
+    "addu", "addiu", "subu",
+    "and", "or", "xor", "nor",
+    "andi", "ori", "xori",
+    "sll", "srl", "sra",
+    "slt", "sltu", "slti", "sltiu",
+    NULL};
+
+static const char *const load_ops[] = {"lw", "lb", "lbu", "lh", "lhu", NULL};
+
+static const char *const store_ops[] = {"sw", "sb", "sh", NULL};
+
+static int is_scratch(const char *reg)
+{
+    return is_reg(reg) &&
+           (same_register(reg, "$t8") || same_register(reg, "$t9"));
 }
 
 static int match_dead_scratch(Inst *at)
 {
-    if (!is_live_instruction(at))
+    if (!in_list(at->op, pure_ops) || !is_scratch(at->dest))
         return 0;
 
-    if (!at->dest[0] || !is_scratch_reg(at->dest))
-        return 0;
-
-    if (at->ctrl != CTRL_NORMAL || at->mem == MEM_STORE)
-        return 0;
-
-    for (Inst *cur = next_live(at); cur; cur = next_live(cur))
+    for (Inst *next = next_live(at); next; next = next_live(next))
     {
-        if (!is_safe(at, cur))
+        if (!is_safe(at, next))
             return 0;
 
-        /* If the scratch register is read first, the write is live. */
-        if (inst_reads_register(cur, at->dest))
-            return 0;
+        if (in_list(next->op, pure_ops) || in_list(next->op, load_ops))
+        {
+            if (reads_reg(next, at->dest))
+                return 0;
 
-        /* If overwritten without being read, the first write is dead. */
-        if (cur->dest[0] && same_register(cur->dest, at->dest))
-            return 1;
-
-        /* Do not scan across any control-flow transfer. */
-        if (cur->ctrl != CTRL_NORMAL)
+            if (same_register(next->dest, at->dest))
+                return 1;
+        }
+        else if (in_list(next->op, store_ops))
+        {
+            if (reads_reg(next, at->dest))
+                return 0;
+        }
+        else
+        {
             return 0;
+        }
     }
 
     return 0;
 }
 
-static void rewrite_dead_scratch(Inst *at)
-{
-    delete_inst(at);
-}
-
 /*
- * Rule: jump-next
- * Pattern:
- *   j L
- *   L:
- * Rewrites to:
- *   (j L deleted; label L preserved)
+ * jump-next
+ *
+ *   j L          (deleted)
+ *   L: ...
+ *
+ * Only an unconditional "j". Comments, blank lines, other label-only lines
+ * and deleted instructions between the jump and the label do not matter;
+ * a directive does (next_live stops there). The label stays where it is.
  */
 static int match_jump_next(Inst *at)
 {
-    if (!is_live_instruction(at) || strcmp(at->op, "j") != 0 ||
-        at->ctrl != CTRL_JUMP || !at->target[0])
+    Inst *next;
+
+    if (strcmp(at->op, "j") != 0 || at->operand_count != 1 ||
+        !at->target[0])
         return 0;
 
-    for (Inst *cur = at->next; cur; cur = cur->next)
-    {
-        if (cur->type == REC_COMMENT || cur->type == REC_BLANK)
-            continue;
+    next = next_live(at);
 
-        if (cur->type == REC_LABEL)
-        {
-            if (label_node_contains(cur, at->target))
-                return 1;
-            continue;
-        }
-
-        if (cur->type == REC_INSTRUCTION)
-        {
-            if (label_list_contains(cur->labels, at->target))
-                return 1;
-
-            if (cur->eliminated)
-                continue;
-
-            /* Reached a live instruction before finding `L:`. */
-            return 0;
-        }
-
-        if (cur->type == REC_DIRECTIVE)
-            return 0;
-    }
-
-    return 0;
-}
-
-static void rewrite_jump_next(Inst *at)
-{
-    delete_inst(at);
+    return next && has_label(next, at->target);
 }
 
 /*
- * Rule: jump-chain
- * Pattern:
- *   branch/jump to L1, where L1: j L2
- * Rewrites to:
- *   branch/jump to L2
+ * jump-chain
+ *
+ *   beq $t0, $t1, L1          beq $t0, $t1, L2
+ *   ...                  ->   ...
+ *   L1: j L2                  L1: j L2
+ *
+ * Applies to conditional branches and to "j". The label must sit on an
+ * instruction that is itself "j X" (nothing else runs at L1), so jumping to
+ * L1 and jumping to X are the same. Chains are followed to their end in one
+ * step. A cycle (L1: j L2, L2: j L1), a self-loop, or a label whose
+ * instruction has been deleted this pass is never redirected.
  */
-static Inst *find_instruction_at_label(Inst *list_head, const char *label)
+static Inst *find_label_owner(Inst *at, const char *name)
 {
-    if (!list_head || !label || !label[0])
-        return NULL;
+    Inst *head = at;
 
-    for (Inst *cur = list_head; cur; cur = cur->next)
+    while (head->prev)
+        head = head->prev;
+
+    for (Inst *node = head; node; node = node->next)
     {
-        int found = 0;
-
-        if (cur->type == REC_LABEL && label_node_contains(cur, label))
-            found = 1;
-        else if ((cur->type == REC_INSTRUCTION || cur->type == REC_DIRECTIVE) &&
-                 label_list_contains(cur->labels, label))
-            found = 1;
-
-        if (!found)
-            continue;
-
-        if (cur->type == REC_DIRECTIVE)
-            return NULL;
-
-        if (is_live_instruction(cur))
-            return cur;
-
-        for (Inst *scan = cur->next; scan; scan = scan->next)
-        {
-            if (scan->type == REC_DIRECTIVE)
-                return NULL;
-
-            if (is_live_instruction(scan))
-                return scan;
-        }
-
-        return NULL;
+        if (node->type == REC_INSTRUCTION && has_label(node, name))
+            return node;
     }
 
     return NULL;
 }
 
-static int resolve_jump_chain(Inst *at, char *final_target, size_t size)
+static int is_plain_jump(const Inst *inst)
 {
-    if (!is_live_instruction(at))
-        return 0;
+    return !inst->eliminated && strcmp(inst->op, "j") == 0 &&
+           inst->operand_count == 1 && inst->target[0];
+}
 
-    if (at->ctrl != CTRL_BRANCH && at->ctrl != CTRL_JUMP)
-        return 0;
+/* Follow the chain that starts at at->target. Returns 1 and the final
+ * label in `out` when it ends somewhere else than where it started. */
+static int resolve_chain(Inst *at, char *out, size_t out_size)
+{
+    char current[64];
+    int hops = 0;
 
-    if (!at->target[0] || at->operand_count < 1)
-        return 0;
+    snprintf(current, sizeof(current), "%s", at->target);
 
-    Inst *list_head = get_list_head(at);
-    char visited[32][64];
-    int visited_count = 0;
-
-    snprintf(visited[visited_count++], 64, "%s", at->target);
-
-    const char *current_label = at->target;
-    const char *resolved = NULL;
-
-    while (visited_count < 32)
+    for (;;)
     {
-        Inst *target_inst = find_instruction_at_label(list_head, current_label);
+        Inst *owner = find_label_owner(at, current);
 
-        if (!target_inst || strcmp(target_inst->op, "j") != 0 ||
-            target_inst->ctrl != CTRL_JUMP || !target_inst->target[0])
+        if (!owner || !is_plain_jump(owner))
             break;
 
-        const char *next_label = target_inst->target;
+        if (strcmp(owner->target, current) == 0)
+            break; /* self-loop */
 
-        /* Stop if this would form a self-loop or revisit an already-seen label. */
-        if (label_list_contains(at->labels, next_label))
-            break;
+        if (++hops > MAX_CHAIN)
+            return 0; /* cycle */
 
-        int seen = 0;
-        for (int i = 0; i < visited_count; i++)
-        {
-            if (strcmp(visited[i], next_label) == 0)
-            {
-                seen = 1;
-                break;
-            }
-        }
-
-        if (seen)
-            break;
-
-        snprintf(visited[visited_count++], 64, "%s", next_label);
-        resolved = next_label;
-        current_label = next_label;
+        snprintf(current, sizeof(current), "%s", owner->target);
     }
 
-    if (!resolved || strcmp(resolved, at->target) == 0)
+    if (hops == 0)
         return 0;
 
-    if (final_target && size > 0)
-        snprintf(final_target, size, "%s", resolved);
-
+    snprintf(out, out_size, "%s", current);
     return 1;
 }
 
 static int match_jump_chain(Inst *at)
 {
-    return resolve_jump_chain(at, NULL, 0);
+    char final[64];
+
+    if (!at->target[0] || at->operand_count < 1)
+        return 0;
+
+    if (at->ctrl != CTRL_BRANCH && !is_plain_jump(at))
+        return 0;
+
+    /* The target is the last operand, which is what we will replace. */
+    if (strcmp(at->operands[at->operand_count - 1], at->target) != 0)
+        return 0;
+
+    return resolve_chain(at, final, sizeof(final));
 }
 
 static void rewrite_jump_chain(Inst *at)
 {
-    char new_target[64];
+    char final[64];
+    char text[512];
+    size_t used;
 
-    if (!resolve_jump_chain(at, new_target, sizeof(new_target)))
+    if (!resolve_chain(at, final, sizeof(final)))
         return;
 
-    if (at->operand_count == 1)
+    used = (size_t)snprintf(text, sizeof(text), "%s", at->op);
+
+    for (int i = 0; i < at->operand_count && used < sizeof(text); i++)
     {
-        rewrite_inst(at, "%s %s", at->op, new_target);
+        const char *operand =
+            (i == at->operand_count - 1) ? final : at->operands[i];
+
+        used += (size_t)snprintf(text + used, sizeof(text) - used,
+                                 "%s%s", i == 0 ? " " : ", ", operand);
     }
-    else if (at->operand_count == 2)
-    {
-        rewrite_inst(at, "%s %s, %s", at->op, at->operands[0], new_target);
-    }
-    else if (at->operand_count >= 3)
-    {
-        rewrite_inst(at, "%s %s, %s, %s",
-                     at->op, at->operands[0], at->operands[1], new_target);
-    }
+
+    rewrite_inst(at, text);
 }
 
 /* ---- Engine ----------------------------------------------------------- */
