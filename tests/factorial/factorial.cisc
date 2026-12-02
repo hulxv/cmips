@@ -1,0 +1,75 @@
+# Test 3: recursive factorial. fact($a0) -> $v0. Uses call/ret/push/pop.
+.data
+msg0:     .asciiz "fact(0)="
+msg1:     .asciiz "fact(1)="
+msg5:     .asciiz "fact(5)="
+msg10:    .asciiz "fact(10)="
+nl:       .asciiz "\n"
+msg_pass: .asciiz "PASS factorial\n"
+msg_fail: .asciiz "FAIL factorial\n"
+.text
+.globl main
+main:
+    move $s7, $sp            # original $sp
+    la   $s6, m0
+    move $ra, $s6
+    li   $a0, 0
+    call fact
+m0: move $s0, $v0            # save result: print_str clobbers $v0
+    print_str msg0
+    print_int $s0             # expect 1
+    print_str nl
+    li   $t0, 1
+    bne  $s0, $t0, fail_exit
+    bne  $sp, $s7, fail_exit
+    bne  $ra, $s6, fail_exit
+    li   $a0, 1
+    call fact
+    move $s0, $v0
+    print_str msg1
+    print_int $s0             # expect 1
+    print_str nl
+    li   $t0, 1
+    bne  $s0, $t0, fail_exit
+    bne  $sp, $s7, fail_exit
+    li   $a0, 5
+    call fact
+    move $s0, $v0
+    print_str msg5
+    print_int $s0             # expect 120
+    print_str nl
+    li   $t0, 120
+    bne  $s0, $t0, fail_exit
+    bne  $sp, $s7, fail_exit
+    li   $a0, 10
+    call fact
+    move $s0, $v0
+    print_str msg10
+    print_int $s0             # expect 3628800
+    print_str nl
+    li   $t0, 3628800
+    bne  $s0, $t0, fail_exit
+    bne  $sp, $s7, fail_exit
+    bne  $ra, $s6, fail_exit
+    j    pass_exit
+
+# fact(n): n in $a0, result in $v0. n<=1 -> 1, else n * fact(n-1)
+fact:
+    li   $t0, 1
+    bgtu $a0, $t0, fact_rec
+    li   $v0, 1
+    ret
+fact_rec:
+    push $a0                  # save n across the recursive call
+    addiu $a0, $a0, -1
+    call fact                 # call saves/restores $ra itself
+    pop  $t0                  # n
+    mul  $v0, $v0, $t0
+    ret
+
+pass_exit:
+    print_str msg_pass
+    exit
+fail_exit:
+    print_str msg_fail
+    exit
