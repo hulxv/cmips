@@ -5,30 +5,30 @@
 # Data movement
 # ---------------------------------------------------------------------
 
-template mov RM
+.inst mov RM
     lw %0, %1
-end
+.end_inst
 
-template mov MR
+.inst mov MR
     sw %1, %0
-end
+.end_inst
 
-template mov MI
+.inst mov MI
     li $t9, %1
     sw $t9, %0
-end
+.end_inst
 
-template mov RR
+.inst mov RR
     move %0, %1
-end
+.end_inst
 
-template mov RI
+.inst mov RI
     li %0, %1
-end
+.end_inst
 
-template lea RM
+.inst lea RM
     la %0, %1
-end
+.end_inst
 
 
 # ---------------------------------------------------------------------
@@ -36,147 +36,149 @@ end
 # (addu / subu / addiu never trap on overflow, like x86 add / sub)
 # ---------------------------------------------------------------------
 
-template add RM
+.inst add RM
     lw $t9, %1
     addu %0, %0, $t9
-end
+.end_inst
 
-template add MR
+.inst add MR
     lw $t9, %0
     addu $t9, $t9, %1
     sw $t9, %0
-end
+.end_inst
 
-template add MI
+.inst add MI
     lw $t9, %0
     addiu $t9, $t9, %1
     sw $t9, %0
-end
+.end_inst
 
-template sub RM
+.inst sub RM
     lw $t9, %1
     subu %0, %0, $t9
-end
+.end_inst
 
-template sub MR
+.inst sub MR
     lw $t9, %0
     subu $t9, $t9, %1
     sw $t9, %0
-end
+.end_inst
 
-
-template sub MI
+# NOTE: subi is a MARS pseudo-instruction (not real MIPS) and, unlike
+# addiu/subu, it traps on signed overflow. For non-trapping behaviour use:
+#     addiu $t9, $t9, -%1
+.inst sub MI
     lw $t9, %0
     subi $t9, $t9, %1
     sw $t9, %0
-end
+.end_inst
 
-template inc M
+.inst inc M
     lw $t9, %0
     addiu $t9, $t9, 1
     sw $t9, %0
-end
+.end_inst
 
-template dec M
+.inst dec M
     lw $t9, %0
     addiu $t9, $t9, -1
     sw $t9, %0
-end
+.end_inst
 
-template inc R
+.inst inc R
     addiu %0, %0, 1
-end
+.end_inst
 
-template dec R
+.inst dec R
     addiu %0, %0, -1
-end
+.end_inst
 
 
 # ---------------------------------------------------------------------
 # Compare: leaves (op1 - op2) in $t8; the jumps below test $t8 against 0
 # ---------------------------------------------------------------------
 
-template cmp RR
+.inst cmp RR
     subu $t8, %0, %1
-end
+.end_inst
 
-template cmp RM
+.inst cmp RM
     lw $t9, %1
     subu $t8, %0, $t9
-end
+.end_inst
 
-template cmp RI
+.inst cmp RI
     li $t9, %1
     subu $t8, %0, $t9
-end
+.end_inst
 
 
 # ---------------------------------------------------------------------
 # Jumps (conditional ones read $t8 from the last cmp)
 # ---------------------------------------------------------------------
 
-template jz L
+.inst jz L
     beqz $t8, %0
-end
+.end_inst
 
-template jnz L
+.inst jnz L
     bnez $t8, %0
-end
+.end_inst
 
-template jl L
+.inst jl L
     bltz $t8, %0
-end
+.end_inst
 
-template jg L
+.inst jg L
     bgtz $t8, %0
-end
+.end_inst
 
-template jle L
+.inst jle L
     blez $t8, %0
-end
+.end_inst
 
-template jge L
+.inst jge L
     bgez $t8, %0
-end
+.end_inst
 
-template jmp L
+.inst jmp L
     j %0
-end
+.end_inst
 
 
 # ---------------------------------------------------------------------
 # Logic (extra): same shape as add RM / add MR with a different opcode
 # ---------------------------------------------------------------------
 
-template and RM
+.inst and RM
     lw $t9, %1
     and %0, %0, $t9
-end
+.end_inst
 
-template and MR
+.inst and MR
     lw $t9, %0
     and $t9, $t9, %1
     sw $t9, %0
-end
+.end_inst
 
-template or RM
+.inst or RM
     lw $t9, %1
     or %0, %0, $t9
-end
+.end_inst
 
-template or MR
+.inst or MR
     lw $t9, %0
     or $t9, $t9, %1
     sw $t9, %0
-end
+.end_inst
 
-template xor RM
+.inst xor RM
     lw $t9, %1
     xor %0, %0, $t9
-end
+.end_inst
 
-template xor MR
+.inst xor MR
     lw $t9, %0
     xor $t9, $t9, %1
     sw $t9, %0
-end
+.end_inst
