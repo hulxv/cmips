@@ -1,0 +1,1 @@
+reserved_register.cm:4:17: error: $t9 is reserved for ciscify; use another register

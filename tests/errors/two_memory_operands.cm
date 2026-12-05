@@ -1,0 +1,5 @@
+        .data
+x:      .word 1
+y:      .word 2
+        .text
+main:   add     x, y

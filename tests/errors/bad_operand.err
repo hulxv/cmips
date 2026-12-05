@@ -1,0 +1,1 @@
+bad_operand.cm:2:22: error: cannot understand operand '@x'

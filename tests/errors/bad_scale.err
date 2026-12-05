@@ -1,0 +1,1 @@
+bad_scale.cm:4:22: error: scale must be 1, 2, 4 or 8 in 'arr($t1*3)'
