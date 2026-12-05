@@ -179,6 +179,22 @@ static void emit(FILE *out, const char *line, int *mips)
     *mips += mips_cost(line);
 }
 
+/* 1 if the operands are all registers and numbers, like the real MIPS
+ * `add $t0, $t1, $t2`. Such a line is copied even when a template has the
+ * same name (add, sub, ...) but other kinds. No operands, or any memory
+ * operand, is not plain MIPS: `push` and `add x, y` stay errors. */
+static int plain_mips(const Line *l)
+{
+    int i;
+
+    if (l->nops == 0)
+        return 0;
+    for (i = 0; i < l->nops; i++)
+        if (l->ops[i].kind != K_REG && l->ops[i].kind != K_IMM && l->ops[i].kind != K_FREG)
+            return 0;
+    return 1;
+}
+
 /* ---- pass 2 ----------------------------------------------------------- */
 
 void expand_line(const Line *l, FILE *out, FILE *lst)
@@ -195,7 +211,7 @@ void expand_line(const Line *l, FILE *out, FILE *lst)
     collapse(l, src, sizeof src);
     t = find_template(l);
 
-    if (!t && template_name_known(l->op)) {
+    if (!t && template_name_known(l->op) && !plain_mips(l)) {
         char got[32] = "", ok[128];
         size_t k = 0;
 

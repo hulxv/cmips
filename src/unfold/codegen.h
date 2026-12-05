@@ -16,7 +16,8 @@ void codegen_begin(const char *src_file, FILE *lst);
  *     copied unchanged
  *   - CISC instruction: label on its own line, "# line N: ...", the
  *     scaled-index line, the filled template, the post-increment line
- *   - real MIPS (no template with that name): copied unchanged
+ *   - real MIPS (no template with that name, or no template with these
+ *     kinds and every operand is a register or a number): copied unchanged
  * Errors go through diag. `lst` may be NULL. */
 void expand_line(const Line *l, FILE *out, FILE *lst);
 
