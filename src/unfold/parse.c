@@ -44,6 +44,11 @@ int parse_end(void)
     return n_errors;
 }
 
+int parse_errors(void)
+{
+    return n_errors;
+}
+
 /* ---- small helpers ---------------------------------------------------- */
 
 static int copy_to(char *dst, size_t n, const char *src)

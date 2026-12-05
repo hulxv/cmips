@@ -28,16 +28,34 @@ typedef struct {
 typedef enum { LINE_CODE, LINE_DIRECTIVE, LINE_INST_START,
                LINE_INST_BODY, LINE_INST_END, LINE_INCLUDE } LineType;
 
-/* Command line options shared by unfold and opt. Only the fields the
- * template engine needs so far; the driver adds the rest. */
+/* Optimizer rules, switched with -f<name> / -fno-<name>. The names are in
+ * the same order in main.c. */
+typedef enum {
+    RULE_FORWARD, RULE_RELOAD, RULE_PUSH_POP, RULE_STACK_MERGE, RULE_FOLD,
+    RULE_NO_OP, RULE_DEAD_SCRATCH, RULE_JUMP_NEXT, RULE_JUMP_CHAIN,
+    RULE_COUNT
+} Rule;
+
+/* Command line options shared by unfold and opt. */
 #define MAX_DIRS 16
 
 typedef struct {
-    const char *include_dirs[MAX_DIRS];   /* -I, in order          */
+    const char *include_dirs[MAX_DIRS];   /* -I in order, then the
+                                             built-in templates folder */
     int         ninclude;
-    const char *rt_dir;                   /* -L, default "rt"      */
+    const char *rt_dir;                   /* -L, default <root>/rt */
     int         werror;                   /* -Werror               */
     int         no_warn;                  /* -w                    */
+    int         wall;                     /* -Wall                 */
+    const char *output;                   /* -o; NULL = default name,
+                                             "-" = stdout          */
+    int         opt_level;                /* -O0 / -O1             */
+    int         rules[RULE_COUNT];        /* 1 = rule runs (set by
+                                             -O1 and -f/-fno-)     */
+    int         save_temps;               /* -save-temps           */
+    int         listing;                  /* --listing given       */
+    const char *listing_file;             /* --listing=<file>;
+                                             NULL = default name   */
 } Options;
 
 #endif
