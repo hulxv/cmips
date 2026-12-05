@@ -368,13 +368,66 @@ static int address_cost(char *addr)
     return 2;                                       /* label        */
 }
 
+/* Cost of "la $r, <addr>", measured in MARS: ($s0) = 1, label = 2,
+ * label($t0) = 3, n($s0) = 2 when n is 0..65535 and 3 otherwise. */
+static int la_cost(char *addr)
+{
+    char *open = strchr(addr, '(');
+    long long v;
+
+    if (!open)
+        return (is_number(addr, &v) && fits16(v)) ? 1 : 2;
+    *open = '\0';
+    addr = trim(addr);
+    if (addr[0] == '\0')
+        return 1;
+    if (is_number(addr, &v))
+        return (v >= 0 && v <= 65535) ? 2 : 3;
+    return 3;
+}
+
+/* MARS sizes for "op $rd, $rs, imm", measured with
+ * java -jar Mars4_5.jar nc a dump .text HexText. `fits` is the range the
+ * number must be in for the short form: 'S' signed 16 bits, 'U' unsigned
+ * 16 bits. Outside it MARS loads the number into $at first. */
+static const struct {
+    const char *op;
+    char        fits;
+    int         in, out;
+} imm_forms[] = {
+    { "addi",  'S', 1, 3 }, { "addiu", 'S', 1, 3 }, { "add",   'S', 1, 3 },
+    { "subi",  'S', 2, 3 }, { "sub",   'S', 2, 3 }, { "mul",   'S', 2, 3 },
+    { "subiu", 'S', 3, 3 }, { "addu",  'S', 3, 3 }, { "subu",  'S', 3, 3 },
+    { "andi",  'U', 1, 3 }, { "ori",   'U', 1, 3 }, { "xori",  'U', 1, 3 },
+    { "and",   'U', 1, 3 }, { "or",    'U', 1, 3 }, { "xor",   'U', 1, 3 },
+};
+
+/* Cost of "op a, b, <number>", or 0 when op is not in imm_forms. */
+static int imm_cost(const char *op, long long v)
+{
+    size_t i;
+    int fits;
+
+    for (i = 0; i < sizeof imm_forms / sizeof imm_forms[0]; i++) {
+        if (strcmp(imm_forms[i].op, op) != 0)
+            continue;
+        if (imm_forms[i].fits == 'S')
+            fits = v >= -32768 && v <= 32767;
+        else
+            fits = v >= 0 && v <= 65535;
+        return fits ? imm_forms[i].in : imm_forms[i].out;
+    }
+    return 0;
+}
+
 int mips_cost(const char *mips_line)
 {
     char work[1024];
-    char *p, *q, *second = NULL;
+    char *p, *q, *second = NULL, *third = NULL;
     char op[16];
     size_t n;
     long long v;
+    int c;
 
     snprintf(work, sizeof work, "%s", mips_line);
     strip_comment(work);
@@ -390,14 +443,18 @@ int mips_cost(const char *mips_line)
     q = strchr(p, ',');                         /* second operand */
     if (q)
         second = trim(q + 1);
-    if (second && (q = strchr(second, ',')))
+    if (second && (q = strchr(second, ','))) {
         *q = '\0';
+        third = trim(q + 1);
+    }
 
     if (strcmp(op, "la") == 0)
-        return 2;
+        return second ? la_cost(second) : 2;
     if (strcmp(op, "li") == 0)
         return (second && is_number(second, &v) && !fits16(v)) ? 2 : 1;
     if (is_load_store(op) && second)
         return address_cost(second);
+    if (third && is_number(third, &v) && (c = imm_cost(op, v)))
+        return c;
     return 1;
 }
