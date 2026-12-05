@@ -179,7 +179,7 @@ static int classify_mem(const char *s, Operand *op, int line_no, int col)
         trim_in_place(inner);
 
         if (!is_number(scale_txt, &v) || !(v == 1 || v == 2 || v == 4 || v == 8)) {
-            error(line_no, scale_col, "scale must be 1, 2, 4 or 8 in '%s'", s);
+            error(line_no, col, "scale must be 1, 2, 4 or 8 in '%s'", s);
             return -1;
         }
         shift = (v == 1) ? 0 : (v == 2) ? 1 : (v == 4) ? 2 : 3;
