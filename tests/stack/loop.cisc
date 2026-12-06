@@ -1,0 +1,19 @@
+# Test 4: loop counts down from 5; body runs 5 times, counter ends at 0.
+.data
+msg_iter: .asciiz "iterations="
+msg_cnt:  .asciiz " counter="
+nl:       .asciiz "\n"
+.text
+.globl main
+main:
+    li   $t1, 5
+    li   $t2, 0
+again:
+    addiu $t2, $t2, 1
+    loop $t1, again
+    print_str msg_iter
+    print_int $t2             # expect 5
+    print_str msg_cnt
+    print_int $t1             # expect 0
+    print_str nl
+    exit

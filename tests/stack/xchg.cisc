@@ -1,0 +1,23 @@
+# Extra: xchg R, M swaps register and memory.
+.data
+var:      .word 20
+msg_pass: .asciiz "PASS xchg\n"
+msg_fail: .asciiz "FAIL xchg\n"
+.text
+.globl main
+main:
+    li   $s0, 10
+    xchg $s0, var
+    li   $t0, 20
+    bne  $s0, $t0, fail_exit
+    lw   $t1, var
+    li   $t0, 10
+    bne  $t1, $t0, fail_exit
+    j    pass_exit
+
+pass_exit:
+    print_str msg_pass
+    exit
+fail_exit:
+    print_str msg_fail
+    exit

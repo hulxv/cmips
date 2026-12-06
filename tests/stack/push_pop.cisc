@@ -1,0 +1,44 @@
+# Test 1: push/pop with R, I, M operands; checks values and $sp balance.
+.data
+var_a:    .word 111
+var_b:    .word 0
+msg_pass: .asciiz "PASS push_pop\n"
+msg_fail: .asciiz "FAIL push_pop\n"
+.text
+.globl main
+main:
+    move $s7, $sp            # remember original $sp
+    li   $s0, 7
+    push $s0                  # push R
+    push 42                   # push I
+    push var_a                # push M   (stack top->bottom: 111, 42, 7)
+    lw   $t0, 0($sp)
+    li   $t1, 111
+    bne  $t0, $t1, fail_exit
+    lw   $t0, 4($sp)
+    li   $t1, 42
+    bne  $t0, $t1, fail_exit
+    lw   $t0, 8($sp)
+    li   $t1, 7
+    bne  $t0, $t1, fail_exit
+    addiu $t0, $s7, -12      # $sp must be original - 12
+    bne  $sp, $t0, fail_exit
+    pop  var_b                # pop M -> var_b = 111
+    pop  $s1                  # pop R -> 42
+    pop  $s2                  # pop R -> 7
+    lw   $t0, var_b
+    li   $t1, 111
+    bne  $t0, $t1, fail_exit
+    li   $t1, 42
+    bne  $s1, $t1, fail_exit
+    li   $t1, 7
+    bne  $s2, $t1, fail_exit
+    bne  $sp, $s7, fail_exit # $sp restored
+    j    pass_exit
+
+pass_exit:
+    print_str msg_pass
+    exit
+fail_exit:
+    print_str msg_fail
+    exit
