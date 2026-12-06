@@ -64,9 +64,6 @@
     sw $t9, %0
 .end_inst
 
-# NOTE: subi is a MARS pseudo-instruction (not real MIPS) and, unlike
-# addiu/subu, it traps on signed overflow. For non-trapping behaviour use:
-#     addiu $t9, $t9, -%1
 .inst sub MI
     lw $t9, %0
     subi $t9, $t9, %1
