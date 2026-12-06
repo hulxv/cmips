@@ -337,9 +337,22 @@ void classify_instruction(Inst *inst)
         return;
     }
 
-    if (strcmp(op, "li") == 0 || strcmp(op, "la") == 0)
+    if (strcmp(op, "li") == 0)
     {
-        set_dest(inst, inst->operands[0]);
+        if (inst->operand_count >= 2)
+            set_dest(inst, inst->operands[0]);
+
+        return;
+    }
+
+    if (strcmp(op, "la") == 0)
+    {
+        if (inst->operand_count >= 2)
+        {
+            set_dest(inst, inst->operands[0]);
+            add_base_register(inst, inst->operands[1]);
+        }
+
         return;
     }
 
