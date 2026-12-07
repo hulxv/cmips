@@ -1,0 +1,1 @@
+two_memory_operands.cm:5:17: error: 'add' does not accept operands (M, M)
