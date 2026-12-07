@@ -1,0 +1,1 @@
+unclosed_inst.cm:1:1: error: '.inst' block has no '.end_inst'

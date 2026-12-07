@@ -1,0 +1,1 @@
+scaled_index_conflict.cm:11:17: error: 'bump' writes $t8, so it cannot take a scaled-index operand
