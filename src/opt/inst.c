@@ -6,7 +6,6 @@
 #include <string.h>
 
 static void tokenize_operands(Inst *inst);
-void free_labels(Label *labels);
 
 static char *trim(char *str)
 {
