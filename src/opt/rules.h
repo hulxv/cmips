@@ -9,9 +9,9 @@ typedef struct
     int (*match)(Inst *at);
     void (*rewrite)(Inst *at);
     int enabled;
-} Rule;
+} PeepholeRule;
 
-/* ---- Rule switches ---------------------------------------------------- */
+/* ---- PeepholeRule switches ---------------------------------------------------- */
 
 int rules_set_enabled(const char *name, int enabled);
 void rules_set_all(int enabled);
@@ -26,7 +26,7 @@ int is_safe(Inst *from, Inst *to);
 
 /* ---- Engine ----------------------------------------------------------- */
 
-int apply_rules(Inst *list, Rule *table);
+int apply_rules(Inst *list, PeepholeRule *table);
 int run_rules(Inst *list);
 int sweep_eliminated(Inst **list);
 int optimize_all(Inst **list, int *passes);

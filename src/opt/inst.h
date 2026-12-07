@@ -66,6 +66,8 @@ Inst *read_mips(const char *path);
 
 int same_register(const char *a, const char *b);
 
+void free_labels(Label *labels);
+
 void classify_instruction(Inst *inst);
 
 void free_instructions(Inst *list);

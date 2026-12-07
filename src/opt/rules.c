@@ -1,7 +1,8 @@
 #include "rules.h"
-
 #include "blocks.h"
 #include "opt.h"
+#include "common/strutil.h"
+#include "common/diag.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -17,14 +18,9 @@
 
 /* ---- Helpers shared by the rules -------------------------------------- */
 
-static int is_reg(const char *text)
-{
-    return text && text[0] == '$' && text[1] != '\0';
-}
-
 static int is_sp(const char *reg)
 {
-    return is_reg(reg) && same_register(reg, "$sp");
+    return is_register(reg) && same_register(reg, "$sp");
 }
 
 static int in_list(const char *op, const char *const *list)
@@ -62,60 +58,6 @@ static int has_label(const Inst *inst, const char *name)
     return 0;
 }
 
-/* Parse a decimal or 0x-prefixed integer. Anything else is rejected,
- * including "010", which could be octal or decimal depending on the
- * assembler. */
-static int parse_imm(const char *text, long long *value)
-{
-    const char *p = text;
-    int negative = 0;
-    int base = 10;
-    long long result = 0;
-
-    if (!p || !*p)
-        return 0;
-
-    if (*p == '-' || *p == '+')
-    {
-        negative = (*p == '-');
-        p++;
-    }
-
-    if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X'))
-    {
-        base = 16;
-        p += 2;
-    }
-    else if (p[0] == '0' && p[1] != '\0')
-    {
-        return 0;
-    }
-
-    if (!*p)
-        return 0;
-
-    for (; *p; p++)
-    {
-        int digit;
-
-        if (*p >= '0' && *p <= '9')
-            digit = *p - '0';
-        else if (base == 16 && tolower((unsigned char)*p) >= 'a' &&
-                 tolower((unsigned char)*p) <= 'f')
-            digit = tolower((unsigned char)*p) - 'a' + 10;
-        else
-            return 0;
-
-        result = result * base + digit;
-
-        if (result > 0xFFFFFFFFLL)
-            return 0;
-    }
-
-    *value = negative ? -result : result;
-    return 1;
-}
-
 static int fits_imm16(long long value)
 {
     return value >= -32768 && value <= 32767;
@@ -146,13 +88,13 @@ static int parse_mem(const char *text, long long *offset,
 
     if (prefix_len == 0)
         *offset = 0;
-    else if (!parse_imm(prefix, offset))
+    else if (!is_number(prefix, offset))
         return 0;
 
     memcpy(base, open + 1, base_len);
     base[base_len] = '\0';
 
-    return is_reg(base);
+    return is_register(base);
 }
 
 /* Replace the text of an instruction and refresh every field derived from
@@ -181,11 +123,11 @@ static int is_self_addiu(const Inst *inst, long long *imm)
     if (strcmp(inst->op, "addiu") != 0 || inst->operand_count != 3)
         return 0;
 
-    if (!is_reg(inst->operands[0]) || !is_reg(inst->operands[1]) ||
+    if (!is_register(inst->operands[0]) || !is_register(inst->operands[1]) ||
         !same_register(inst->operands[0], inst->operands[1]))
         return 0;
 
-    return parse_imm(inst->operands[2], imm) && fits_imm16(*imm);
+    return is_number(inst->operands[2], imm) && fits_imm16(*imm);
 }
 
 /* ---- Labels that are used in ways split_blocks() does not see --------- */
@@ -283,7 +225,7 @@ static void rewrite_jump_chain(Inst *at);
  * Rules are tried in this order on every instruction; the first one that
  * matches rewrites it.
  */
-static Rule builtin_rules[] = {
+static PeepholeRule builtin_rules[] = {
     {"push-pop", match_push_pop, rewrite_push_pop, 1},
     {"stack-merge", match_stack_merge, rewrite_addiu_pair, 1},
     {"fold", match_fold, rewrite_addiu_pair, 1},
@@ -293,12 +235,12 @@ static Rule builtin_rules[] = {
     {"jump-chain", match_jump_chain, rewrite_jump_chain, 1},
     {NULL, NULL, NULL, 0}};
 
-static Rule *find_rule(const char *name)
+static PeepholeRule *find_rule(const char *name)
 {
     if (!name)
         return NULL;
 
-    for (Rule *rule = builtin_rules; rule->name; rule++)
+    for (PeepholeRule *rule = builtin_rules; rule->name; rule++)
     {
         if (strcmp(rule->name, name) == 0)
             return rule;
@@ -309,7 +251,7 @@ static Rule *find_rule(const char *name)
 
 int rules_set_enabled(const char *name, int enabled)
 {
-    Rule *rule = find_rule(name);
+    PeepholeRule *rule = find_rule(name);
 
     if (!rule)
         return 0;
@@ -320,13 +262,13 @@ int rules_set_enabled(const char *name, int enabled)
 
 void rules_set_all(int enabled)
 {
-    for (Rule *rule = builtin_rules; rule->name; rule++)
+    for (PeepholeRule *rule = builtin_rules; rule->name; rule++)
         rule->enabled = enabled ? 1 : 0;
 }
 
 int rules_is_enabled(const char *name)
 {
-    Rule *rule = find_rule(name);
+    PeepholeRule *rule = find_rule(name);
 
     return rule ? rule->enabled : -1;
 }
@@ -531,7 +473,7 @@ static int match_no_op(Inst *at)
     if (strcmp(at->op, "move") == 0)
     {
         return at->operand_count == 2 &&
-               is_reg(at->operands[0]) && is_reg(at->operands[1]) &&
+               is_register(at->operands[0]) && is_register(at->operands[1]) &&
                same_register(at->operands[0], at->operands[1]);
     }
 
@@ -561,7 +503,7 @@ static int is_stack_slot(const Inst *inst, const char *op)
     char base[8];
 
     if (strcmp(inst->op, op) != 0 || inst->operand_count != 2 ||
-        !is_reg(inst->operands[0]))
+        !is_register(inst->operands[0]))
         return 0;
 
     return parse_mem(inst->operands[1], &offset, base, sizeof(base)) &&
@@ -643,7 +585,7 @@ static const char *const store_ops[] = {"sw", "sb", "sh", NULL};
 
 static int is_scratch(const char *reg)
 {
-    return is_reg(reg) &&
+    return is_register(reg) &&
            (same_register(reg, "$t8") || same_register(reg, "$t9"));
 }
 
@@ -811,7 +753,7 @@ static void rewrite_jump_chain(Inst *at)
 
 /* ---- Engine ----------------------------------------------------------- */
 
-int apply_rules(Inst *list, Rule *table)
+int apply_rules(Inst *list, PeepholeRule *table)
 {
     if (!list || !table)
         return 0;
@@ -823,7 +765,7 @@ int apply_rules(Inst *list, Rule *table)
         if (!is_live_instruction(current))
             continue;
 
-        for (Rule *rule = table; rule->name; rule++)
+        for (PeepholeRule *rule = table; rule->name; rule++)
         {
             if (!rule->enabled)
                 continue;
@@ -866,16 +808,6 @@ static void move_labels(Inst *to, Label **from)
         snprintf(to->label, sizeof(to->label), "%s", to->labels->name);
 }
 
-static void free_label_list(Label *labels)
-{
-    while (labels)
-    {
-        Label *next = labels->next;
-        free(labels);
-        labels = next;
-    }
-}
-
 /* Turn a deleted instruction that carries labels into label-only lines. */
 static void keep_labels_only(Inst *inst)
 {
@@ -893,7 +825,7 @@ static void keep_labels_only(Inst *inst)
         used += (size_t)written;
     }
 
-    free_label_list(inst->labels);
+    free_labels(inst->labels);
 
     inst->labels = NULL;
     inst->type = REC_LABEL;
@@ -1001,8 +933,9 @@ int optimize_all(Inst **list, int *passes)
     }
 
     if (!converged)
-        fprintf(stderr, "warning: optimizer did not reach a fixed point "
-                        "after %d passes\n", MAX_PASSES);
+        diag_warning(NULL, 0, 0, NULL,
+                    "optimizer did not reach a fixed point "
+                    "after %d passes", MAX_PASSES);
 
     if (passes)
         *passes = pass;

@@ -6,7 +6,7 @@
 #include <string.h>
 
 static void tokenize_operands(Inst *inst);
-static void free_labels(Label *labels);
+void free_labels(Label *labels);
 
 static char *trim(char *str)
 {
@@ -39,7 +39,7 @@ static int is_blank_line(const char *line)
     return 1;
 }
 
-static void free_labels(Label *labels)
+void free_labels(Label *labels)
 {
     while (labels)
     {
