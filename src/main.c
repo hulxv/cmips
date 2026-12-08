@@ -1,4 +1,4 @@
-/* cmips driver: reads the command line and runs unfold (and later opt)
+/* cmips driver: reads the command line and runs unfold and the optimizer
  * on every input file. */
 
 #include <errno.h>
@@ -7,6 +7,7 @@
 
 #include "common/common.h"
 #include "common/diag.h"
+#include "opt/opt.h"
 #include "unfold/unfold.h"
 
 #ifndef CISCIFY_VERSION
@@ -20,12 +21,6 @@
 #endif
 
 #define MAX_INPUTS 64
-
-/* Same order as the Rule enum in common.h. */
-static const char *rule_names[RULE_COUNT] = {
-    "forward", "reload", "push-pop", "stack-merge", "fold",
-    "no-op", "dead-scratch", "jump-next", "jump-chain",
-};
 
 static void usage(FILE *f)
 {
@@ -304,7 +299,20 @@ static int run_file(const char *input, const Options *o)
         out_name(tmp_path, sizeof tmp_path, input, ".unfold.s");
         errors += save(out, tmp_path);
     }
-    /* The optimizer is not wired in yet: the unfolded code goes out as it is. */
+    if (optimizing(o)) {
+        FILE *opt = tmpfile();
+
+        if (!opt) {
+            diag_error("cmips", 0, 0, NULL, "cannot make a temporary file");
+            errors = 1;
+            goto done;
+        }
+        errors = optimize_stream(out, opt, o, input);
+        fclose(out);
+        out = opt;
+        if (errors)
+            goto done;
+    }
 
     if (lst) {
         if (o->listing_file)
@@ -334,11 +342,6 @@ int main(int argc, char **argv)
         return r < 0 ? 1 : 0;
     diag_setup(o.werror, o.no_warn);
 
-    if (optimizing(&o))
-        diag_warning("cmips", 0, 0, NULL,
-                     "the optimizer is not ready yet; the output is not optimized");
-    if (diag_errors())                  /* -Werror */
-        return 1;
     for (i = 0; i < ninputs; i++)
         errors += run_file(inputs[i], &o);
     return errors || diag_errors() ? 1 : 0;

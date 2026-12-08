@@ -11,8 +11,9 @@
  * tests/errors/<name>.cm  with <name>.err: the first line cmips must print
  * tests/known_failures    checks that are expected to fail for now
  *
- * Check ids: <name>/unfold, <name>/size, <name>/run-O0, <name>/run-O1,
- * <name>/run-hand, <name>/run-hand-O1, errors/<name>, cli/<name>. */
+ * Check ids: <name>/unfold, <name>/opt-stable, <name>/size, <name>/run-O0,
+ * <name>/run-O1, <name>/run-hand, <name>/run-hand-O1, errors/<name>,
+ * cli/<name>. */
 
 #define _XOPEN_SOURCE 700
 
@@ -330,7 +331,7 @@ static void program_test(const char *name)
 {
     char dir[PATH_LEN], want[PATH_LEN], out[PATH_LEN], lst[PATH_LEN], log[PATH_LEN];
     char lst_opt[PATH_LEN + 16], id[256];
-    char opt[PATH_LEN], hand[PATH_LEN], hand_opt[PATH_LEN], txt[PATH_LEN];
+    char opt[PATH_LEN], opt2[PATH_LEN], hand[PATH_LEN], hand_opt[PATH_LEN], txt[PATH_LEN];
     const char *runs[4][2];
     int i, ok, got, size;
 
@@ -357,6 +358,25 @@ static void program_test(const char *name)
         }
     }
 
+    /* optimizing the -O1 output again must change nothing */
+    format(opt, sizeof opt, "%s/%s.opt.s", tmp, name);
+    format(opt2, sizeof opt2, "%s/%s.opt2.s", tmp, name);
+    {
+        char *a1[] = { cmips, "-w", "-O1", "program.cm", "-o", opt, NULL };
+        char *a2[] = { cmips, "-w", "-O1", opt, "-o", opt2, NULL };
+        char *first, *second;
+
+        format(id, sizeof id, "%s/opt-stable", name);
+        ok = run(dir, a1, NULL, log) == 0 && run(dir, a2, NULL, log) == 0;
+        first = ok ? read_file(opt) : NULL;
+        second = ok ? read_file(opt2) : NULL;
+        ok = first && second && strcmp(first, second) == 0;
+        if (test_result(id, ok))
+            show_file(log, 10);
+        free(first);
+        free(second);
+    }
+
     if (!have_mars) {
         const char *ids[] = { "size", "run-O0", "run-O1", "run-hand", "run-hand-O1" };
 
@@ -374,15 +394,12 @@ static void program_test(const char *name)
     if (test_result(id, size >= 0 && size == got))
         printf("        listing: %d, MARS: %d\n", got, size);
 
-    /* every version must print expected.txt */
-    format(opt, sizeof opt, "%s/%s.opt.s", tmp, name);
+    /* every version must print expected.txt (the -O1 one is made above) */
     format(hand, sizeof hand, "%s/program.s", dir);
     format(hand_opt, sizeof hand_opt, "%s/%s.hand.opt.s", tmp, name);
     {
-        char *a1[] = { cmips, "-w", "-O1", "program.cm", "-o", opt, NULL };
         char *a2[] = { cmips, "-w", "-O1", "program.s", "-o", hand_opt, NULL };
 
-        run(dir, a1, NULL, NULL);
         run(dir, a2, NULL, NULL);
     }
     runs[0][0] = out;      runs[0][1] = "run-O0";
@@ -453,6 +470,9 @@ static void cli_tests(void)
     write_file(path, "        .text\nmain:   li $v0, 10\n        syscall\n");
     format(path, sizeof path, "%s/bad.cm", dir);
     write_file(path, "        .text\nmain:   li $t9, 1\n");
+    format(path, sizeof path, "%s/warn.cm", dir);   /* replaces mov RR: a warning */
+    write_file(path, ".include \"data.cmh\"\n.inst mov RR\n    move %0, %1\n.end_inst\n"
+               "        .text\nmain:   li $v0, 10\n        syscall\n");
 
     cli(dir, "no-input", 1, "cmips: error: no input files", (char *[]){ cmips, NULL });
     cli(dir, "unknown-option", 1, "cmips: error: unknown option '-x'",
@@ -490,9 +510,9 @@ static void cli_tests(void)
     code = run(dir, (char *[]){ cmips, "bad.cm", NULL }, NULL, NULL);
     test_result("cli/no-output-on-error", code == 1 && !exists(bad_s));
 
-    /* the -O1 warning is an error under -Werror: no output either */
+    /* a warning is an error under -Werror: no output either */
     format(w_s, sizeof w_s, "%s/w.s", dir);
-    code = run(dir, (char *[]){ cmips, "-O1", "-Werror", "ok.cm", "-o", "w.s", NULL }, NULL,
+    code = run(dir, (char *[]){ cmips, "-O1", "-Werror", "warn.cm", "-o", "w.s", NULL }, NULL,
                NULL);
     test_result("cli/werror-no-output", code == 1 && !exists(w_s));
 }

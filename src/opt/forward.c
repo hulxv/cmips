@@ -9,9 +9,23 @@ typedef struct MemoryMap
 {
     char addr[64];
     char reg[8];
+    int from_load; /* 0: learned from a store, 1: from a load */
     struct MemoryMap *next;
 } MemoryMap;
 
+/* -fforward: a load after a store of the same address.
+ * -freload: a load after a load of the same address. */
+static int forward_on = 1;
+static int reload_on = 1;
+
+void forward_set_enabled(int forward, int reload)
+{
+    forward_on = forward != 0;
+    reload_on = reload != 0;
+}
+
+/* The register that holds the value at addr, if the rule that learned it
+ * is on. */
 static const char *find_mapping(
     const MemoryMap *maps,
     const char *addr)
@@ -21,7 +35,11 @@ static const char *find_mapping(
          current = current->next)
     {
         if (strcmp(current->addr, addr) == 0)
-            return current->reg;
+        {
+            int on = current->from_load ? reload_on : forward_on;
+
+            return on ? current->reg : NULL;
+        }
     }
 
     return NULL;
@@ -72,7 +90,8 @@ static void invalidate_address(
 static void add_mapping(
     MemoryMap **maps,
     const char *addr,
-    const char *reg)
+    const char *reg,
+    int from_load)
 {
     invalidate_address(maps, addr);
 
@@ -83,6 +102,7 @@ static void add_mapping(
 
     snprintf(entry->addr, sizeof(entry->addr), "%s", addr);
     snprintf(entry->reg, sizeof(entry->reg), "%s", reg);
+    entry->from_load = from_load;
 
     entry->next = *maps;
     *maps = entry;
@@ -180,7 +200,10 @@ int forward_memory(Inst *block_start, Inst *block_end)
                 !is_ambiguous_label(list_head, current->addr) &&
                 current->uses[0][0])
             {
-                add_mapping(&maps, current->addr, current->uses[0]);
+                if (forward_on)
+                    add_mapping(&maps, current->addr, current->uses[0], 0);
+                else
+                    invalidate_address(&maps, current->addr);
             }
             else
             {
@@ -249,8 +272,9 @@ int forward_memory(Inst *block_start, Inst *block_end)
                              "move %s, %s",
                              current->dest, source_reg);
 
-                    add_mapping(&maps, original_addr,
-                                current->dest);
+                    if (reload_on)
+                        add_mapping(&maps, original_addr,
+                                    current->dest, 1);
 
                     forwarded++;
                 }
@@ -259,9 +283,10 @@ int forward_memory(Inst *block_start, Inst *block_end)
             {
                 invalidate_register(&maps, current->dest);
 
-                if (strcmp(current->op, "lw") == 0 && trackable_addr)
+                if (strcmp(current->op, "lw") == 0 && trackable_addr &&
+                    reload_on)
                 {
-                    add_mapping(&maps, current->addr, current->dest);
+                    add_mapping(&maps, current->addr, current->dest, 1);
                 }
             }
         }
