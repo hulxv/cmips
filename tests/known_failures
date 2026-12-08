@@ -3,8 +3,3 @@
 # the same PR that fixes it.
 
 # templates/data.cmh and templates/stack.cmh are still empty (#14, #16)
-full_demo/unfold
-full_demo/size
-full_demo/run-O0
-full_demo/run-O1
-errors/two_memory_operands
