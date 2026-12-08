@@ -6,7 +6,6 @@
 #include <string.h>
 
 static void tokenize_operands(Inst *inst);
-static void free_labels(Label *labels);
 
 static char *trim(char *str)
 {
@@ -39,7 +38,7 @@ static int is_blank_line(const char *line)
     return 1;
 }
 
-static void free_labels(Label *labels)
+void free_labels(Label *labels)
 {
     while (labels)
     {
@@ -337,9 +336,22 @@ void classify_instruction(Inst *inst)
         return;
     }
 
-    if (strcmp(op, "li") == 0 || strcmp(op, "la") == 0)
+    if (strcmp(op, "li") == 0)
     {
-        set_dest(inst, inst->operands[0]);
+        if (inst->operand_count >= 2)
+            set_dest(inst, inst->operands[0]);
+
+        return;
+    }
+
+    if (strcmp(op, "la") == 0)
+    {
+        if (inst->operand_count >= 2)
+        {
+            set_dest(inst, inst->operands[0]);
+            add_base_register(inst, inst->operands[1]);
+        }
+
         return;
     }
 
