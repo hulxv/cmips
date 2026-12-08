@@ -1,0 +1,11 @@
+.inst bump M
+    li    $t8, 1
+    lw    $t9, %0
+    addu  $t9, $t9, $t8
+    sw    $t9, %0
+.end_inst
+
+        .data
+arr:    .word 1, 2, 3
+        .text
+main:   bump    arr($t0*4)

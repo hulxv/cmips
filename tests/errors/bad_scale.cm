@@ -1,0 +1,4 @@
+        .data
+arr:    .word 1, 2, 3
+        .text
+main:   mov     $t0, arr($t1*3)

@@ -1,0 +1,80 @@
+# stack.cmh - stack, functions, loop and system shortcuts
+# Syntax (issue #2): .inst <name> <kinds> ; kinds: R I M L F, '-' = none
+# $t8/$t9 are reserved for templates; user code must not use them.
+
+# ---- push ----
+.inst push R            # push register
+    addiu $sp, $sp, -4
+    sw    %0, 0($sp)
+.end_inst
+
+.inst push M            # push memory word
+    lw    $t9, %0
+    addiu $sp, $sp, -4
+    sw    $t9, 0($sp)
+.end_inst
+
+.inst push I            # push immediate
+    li    $t9, %0
+    addiu $sp, $sp, -4
+    sw    $t9, 0($sp)
+.end_inst
+
+# ---- pop ----
+.inst pop R             # pop into register
+    lw    %0, 0($sp)
+    addiu $sp, $sp, 4
+.end_inst
+
+.inst pop M             # pop into memory word
+    lw    $t9, 0($sp)
+    addiu $sp, $sp, 4
+    sw    $t9, %0
+.end_inst
+
+# ---- call / ret ----
+# call saves the caller's $ra, so nesting and recursion are safe.
+# NOTE: inside the callee, 0($sp) holds the saved $ra, so values pushed
+# by the caller before `call` are at 4($sp), 8($sp), ...
+.inst call L
+    addiu $sp, $sp, -4
+    sw    $ra, 0($sp)
+    jal   %0
+    lw    $ra, 0($sp)
+    addiu $sp, $sp, 4
+.end_inst
+
+.inst ret -
+    jr    $ra
+.end_inst
+
+# ---- loop: R = R-1; jump if R != 0 (R must be >= 1 on entry) ----
+.inst loop RL
+    addiu %0, %0, -1
+    bnez  %0, %1
+.end_inst
+
+# ---- system shortcuts ----
+.inst exit -
+    li    $v0, 10
+    syscall
+.end_inst
+
+.inst print_int R
+    move  $a0, %0
+    li    $v0, 1
+    syscall
+.end_inst
+
+.inst print_str M
+    la    $a0, %0
+    li    $v0, 4
+    syscall
+.end_inst
+
+# ---- extra: xchg R, M (not atomic) ----
+.inst xchg RM
+    lw    $t9, %1
+    sw    %0, %1
+    move  %0, $t9
+.end_inst

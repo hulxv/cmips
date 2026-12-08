@@ -1,0 +1,5 @@
+.inst double R
+    addu  %0, %0, %0
+
+        .text
+main:   double  $t0
