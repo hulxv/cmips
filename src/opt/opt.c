@@ -54,7 +54,8 @@ int optimize_memory(Inst *list)
     return total_forwarded;
 }
 
-int optimize_stream(FILE *in, FILE *out, const Options *o, const char *name)
+int optimize_stream(FILE *in, FILE *out, const Options *o, const char *name,
+                    void (*count)(long offset, const char *text))
 {
     Inst *list;
 
@@ -80,6 +81,11 @@ int optimize_stream(FILE *in, FILE *out, const Options *o, const char *name)
 
     optimize_all(&list, NULL);
     write_mips(list, out);
+
+    for (const Inst *i = list; count && i; i = i->next)
+        if (i->type == REC_INSTRUCTION && !i->eliminated)
+            count(i->offset, i->raw);
+
     free_instructions(list);
 
     if (ferror(out))

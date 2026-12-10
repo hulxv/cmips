@@ -8,6 +8,7 @@
 #include "common/common.h"
 #include "common/diag.h"
 #include "opt/opt.h"
+#include "unfold/codegen.h"
 #include "unfold/unfold.h"
 
 #ifndef CISCIFY_VERSION
@@ -251,6 +252,13 @@ static int copy_in(const char *path, FILE *tmp)
     return 0;
 }
 
+/* optimize_stream calls this for each instruction left, so the listing
+ * shows the sizes after -O1. */
+static void count_inst(long offset, const char *text)
+{
+    listing_count(offset, mips_cost(text));
+}
+
 static int optimizing(const Options *o)
 {
     int r;
@@ -289,7 +297,7 @@ static int run_file(const char *input, const Options *o)
     }
 
     if (is_cm)
-        errors = unfold_file(input, o, out, lst);
+        errors = unfold_file(input, o, out);
     else
         errors = copy_in(input, out);
     if (errors)
@@ -307,7 +315,9 @@ static int run_file(const char *input, const Options *o)
             errors = 1;
             goto done;
         }
-        errors = optimize_stream(out, opt, o, input);
+        if (lst)
+            listing_recount_begin();
+        errors = optimize_stream(out, opt, o, input, lst ? count_inst : NULL);
         fclose(out);
         out = opt;
         if (errors)
@@ -315,6 +325,7 @@ static int run_file(const char *input, const Options *o)
     }
 
     if (lst) {
+        write_listing(lst);
         if (o->listing_file)
             snprintf(lst_path, sizeof lst_path, "%s", o->listing_file);
         else

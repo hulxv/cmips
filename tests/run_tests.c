@@ -11,9 +11,9 @@
  * tests/errors/<name>.cm  with <name>.err: the first line cmips must print
  * tests/known_failures    checks that are expected to fail for now
  *
- * Check ids: <name>/unfold, <name>/opt-stable, <name>/size, <name>/run-O0,
- * <name>/run-O1, <name>/run-hand, <name>/run-hand-O1, errors/<name>,
- * cli/<name>. */
+ * Check ids: <name>/unfold, <name>/opt-stable, <name>/size, <name>/size-O1,
+ * <name>/run-O0, <name>/run-O1, <name>/run-hand, <name>/run-hand-O1,
+ * errors/<name>, cli/<name>. */
 
 #define _XOPEN_SOURCE 700
 
@@ -330,7 +330,7 @@ static int listing_total(const char *path)
 static void program_test(const char *name)
 {
     char dir[PATH_LEN], want[PATH_LEN], out[PATH_LEN], lst[PATH_LEN], log[PATH_LEN];
-    char lst_opt[PATH_LEN + 16], id[256];
+    char lst_opt[PATH_LEN + 16], lst1[PATH_LEN], lst1_opt[PATH_LEN + 16], id[256];
     char opt[PATH_LEN], opt2[PATH_LEN], hand[PATH_LEN], hand_opt[PATH_LEN], txt[PATH_LEN];
     const char *runs[4][2];
     int i, ok, got, size;
@@ -341,6 +341,8 @@ static void program_test(const char *name)
     format(lst, sizeof lst, "%s/%s.lst", tmp, name);
     format(log, sizeof log, "%s/%s.log", tmp, name);
     format(lst_opt, sizeof lst_opt, "--listing=%s", lst);
+    format(lst1, sizeof lst1, "%s/%s.O1.lst", tmp, name);
+    format(lst1_opt, sizeof lst1_opt, "--listing=%s", lst1);
 
     /* cmips program.cm must produce expected.s */
     {
@@ -362,7 +364,7 @@ static void program_test(const char *name)
     format(opt, sizeof opt, "%s/%s.opt.s", tmp, name);
     format(opt2, sizeof opt2, "%s/%s.opt2.s", tmp, name);
     {
-        char *a1[] = { cmips, "-w", "-O1", "program.cm", "-o", opt, NULL };
+        char *a1[] = { cmips, "-w", "-O1", "program.cm", "-o", opt, lst1_opt, NULL };
         char *a2[] = { cmips, "-w", "-O1", opt, "-o", opt2, NULL };
         char *first, *second;
 
@@ -378,9 +380,9 @@ static void program_test(const char *name)
     }
 
     if (!have_mars) {
-        const char *ids[] = { "size", "run-O0", "run-O1", "run-hand", "run-hand-O1" };
+        const char *ids[] = { "size", "size-O1", "run-O0", "run-O1", "run-hand", "run-hand-O1" };
 
-        for (i = 0; i < 5; i++) {
+        for (i = 0; i < 6; i++) {
             format(id, sizeof id, "%s/%s", name, ids[i]);
             test_skip(id);
         }
@@ -391,6 +393,13 @@ static void program_test(const char *name)
     format(id, sizeof id, "%s/size", name);
     size = mars_size(out);
     got = listing_total(lst);
+    if (test_result(id, size >= 0 && size == got))
+        printf("        listing: %d, MARS: %d\n", got, size);
+
+    /* and with -O1 it must count what is left after optimizing */
+    format(id, sizeof id, "%s/size-O1", name);
+    size = mars_size(opt);
+    got = listing_total(lst1);
     if (test_result(id, size >= 0 && size == got))
         printf("        listing: %d, MARS: %d\n", got, size);
 

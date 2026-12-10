@@ -540,8 +540,13 @@ Inst *read_mips_file(FILE *file, const char *path)
     char line[1024];
     Label *pending_labels = NULL;
 
-    while (fgets(line, sizeof(line), file))
+    for (;;)
     {
+        long offset = ftell(file);
+
+        if (!fgets(line, sizeof(line), file))
+            break;
+
         char original[1024];
         snprintf(original, sizeof(original), "%s", line);
 
@@ -566,6 +571,7 @@ Inst *read_mips_file(FILE *file, const char *path)
             if (!append_source_line(&head, &tail, type, original))
                 goto allocation_error;
 
+            tail->offset = offset;
             continue;
         }
 
@@ -586,6 +592,7 @@ Inst *read_mips_file(FILE *file, const char *path)
                         &head, &tail, REC_LABEL, original))
                     goto allocation_error;
 
+                tail->offset = offset;
                 continue;
             }
         }
@@ -597,6 +604,7 @@ Inst *read_mips_file(FILE *file, const char *path)
                     &head, &tail, REC_DIRECTIVE, original))
                 goto allocation_error;
 
+            tail->offset = offset;
             tail->labels = pending_labels;
 
             if (pending_labels)
@@ -619,6 +627,7 @@ Inst *read_mips_file(FILE *file, const char *path)
         }
 
         inst->type = REC_INSTRUCTION;
+        inst->offset = offset;
 
         snprintf(inst->source, sizeof(inst->source), "%s", original);
         snprintf(inst->raw, sizeof(inst->raw), "%s", current);
@@ -751,9 +760,95 @@ static void print_source(FILE *out, const char *source)
         fputc('\n', out);
 }
 
+/* The screen column after the first n characters of s (tabs every 8). */
+static int column_of(const char *s, size_t n)
+{
+    int col = 0;
+
+    for (size_t i = 0; i < n && s[i]; i++)
+        col = s[i] == '\t' ? (col / 8 + 1) * 8 : col + 1;
+
+    return col;
+}
+
+static void pad_to(FILE *out, int *col, int want)
+{
+    if (want <= *col)
+        want = *col + 1;
+
+    for (; *col < want; (*col)++)
+        fputc(' ', out);
+}
+
+/* Print `text` (an instruction or directive, without labels) laid out like
+ * the source line it replaces: the same indent, the operands and the
+ * comment at the same columns, the comment kept. The first `nlabels`
+ * labels of the source line are kept when keep_labels is 1, else they
+ * become spaces (they were printed on their own lines). */
+static void print_like(FILE *out, const char *source, int nlabels,
+                       int keep_labels, const char *text)
+{
+    char line[1024], code[1024];
+    size_t end, start = 0, op_end, args;
+    const char *comment, *text_args;
+    int col;
+
+    snprintf(line, sizeof(line), "%s", source);
+    line[strcspn(line, "\r\n")] = '\0';
+    snprintf(code, sizeof(code), "%s", line);
+    remove_comment(code);
+    end = strlen(code);
+    comment = line[end] == '#' ? line + end : NULL;
+
+    /* skip the labels, then the old instruction's name */
+    for (int i = 0; i < nlabels; i++)
+    {
+        char *colon;
+
+        while (isspace((unsigned char)code[start]))
+            start++;
+        colon = strchr(code + start, ':');
+        if (!colon)
+            break;
+        start = (size_t)(colon - code) + 1;
+    }
+    while (isspace((unsigned char)code[start]))
+        start++;
+    op_end = start;
+    while (code[op_end] && !isspace((unsigned char)code[op_end]))
+        op_end++;
+    args = op_end;
+    while (isspace((unsigned char)code[args]))
+        args++;
+
+    for (size_t i = 0; i < start; i++)
+        fputc(keep_labels || isspace((unsigned char)line[i]) ? line[i] : ' ', out);
+    col = column_of(line, start);
+
+    /* the new name, then its operands where the old ones started */
+    text_args = text + strcspn(text, " \t");
+    fprintf(out, "%.*s", (int)(text_args - text), text);
+    col += (int)(text_args - text);
+    while (isspace((unsigned char)*text_args))
+        text_args++;
+    if (*text_args)
+    {
+        pad_to(out, &col, code[args] ? column_of(line, args) : 0);
+        fputs(text_args, out);
+        col += (int)strlen(text_args);
+    }
+
+    if (comment)
+    {
+        pad_to(out, &col, column_of(line, end));
+        fputs(comment, out);
+    }
+    fputc('\n', out);
+}
+
 /* Write the list back as MIPS text. A line that no rule changed comes out
- * exactly as it was read (spacing and comment included); a changed
- * instruction is written from raw. Every label is written once: a label of
+ * exactly as it was read (spacing and comment included); a changed line is
+ * written from raw, laid out like the line it replaces (print_like). Every label is written once: a label of
  * a deleted instruction moves to the next one (sweep_eliminated), so it can
  * show up again in a later labels list. */
 void write_mips(const Inst *list, FILE *out)
@@ -809,9 +904,12 @@ void write_mips(const Inst *list, FILE *out)
                     print_label(out, &printed, l->name);
             }
 
-            if (fresh && strcmp(rest, node->raw) == 0)
+            if (fresh)
             {
-                print_source(out, node->source);
+                if (strcmp(rest, node->raw) == 0)
+                    print_source(out, node->source);
+                else
+                    print_like(out, node->source, count, 1, node->raw);
 
                 for (int i = 0; i < count; i++)
                     append_label(&printed, names[i]);
@@ -821,7 +919,7 @@ void write_mips(const Inst *list, FILE *out)
                 for (int i = 0; i < count; i++)
                     print_label(out, &printed, names[i]);
 
-                fprintf(out, "    %s\n", node->raw);
+                print_like(out, node->source, count, 0, node->raw);
             }
 
             continue;
@@ -841,7 +939,7 @@ void write_mips(const Inst *list, FILE *out)
                 print_label(out, &printed, names[i]);
 
             if (rest[0])
-                fprintf(out, "    %s\n", rest);
+                print_like(out, node->source, count, 0, rest);
         }
     }
 
