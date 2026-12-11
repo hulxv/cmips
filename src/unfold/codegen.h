@@ -6,9 +6,8 @@
 #include "common/common.h"
 
 /* Call once per program before the first expand_line. `src_file` is used
- * in error messages. When `lst` is not NULL the listing header is
- * written to it. */
-void codegen_begin(const char *src_file, FILE *lst);
+ * in error messages. */
+void codegen_begin(const char *src_file);
 
 /* Pass 2 for one line. Call it for LINE_CODE and LINE_DIRECTIVE lines
  * only (.inst blocks and .include lines are left out of the output).
@@ -18,15 +17,24 @@ void codegen_begin(const char *src_file, FILE *lst);
  *     scaled-index line, the filled template, the post-increment line
  *   - real MIPS (no template with that name, or no template with these
  *     kinds and every operand is a register or a number): copied unchanged
- * Errors go through diag. `lst` may be NULL. */
-void expand_line(const Line *l, FILE *out, FILE *lst);
+ * Every instruction line becomes a listing row. Errors go through diag. */
+void expand_line(const Line *l, FILE *out);
 
 /* Append every helper used so far, in order of first use, after a
  * "# ---- helpers ----" line. Each one is <rt_dir>/<name>.s. */
 void append_helpers(FILE *out, const char *rt_dir);
 
-/* The totals at the end of the listing. Call after append_helpers. */
-void write_listing_totals(FILE *lst);
+/* The listing: one row per instruction line (source line, CISC bytes, MIPS
+ * instructions), then the totals. Call after append_helpers. */
+void write_listing(FILE *lst);
+
+/* After -O1, count the MIPS instructions again: listing_recount_begin()
+ * sets every count to 0, then listing_count() is called once per
+ * instruction left, with the offset where its line was in the unfolded
+ * output. The cost goes to the row that wrote that line, or to the
+ * helpers. */
+void listing_recount_begin(void);
+void listing_count(long offset, int cost);
 
 /* Number of real instructions MARS makes from one MIPS line, measured with
  * MARS's "dump .text":

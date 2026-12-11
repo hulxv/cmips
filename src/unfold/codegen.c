@@ -3,6 +3,7 @@
 #include <ctype.h>
 #include <errno.h>
 #include <limits.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "common/diag.h"
@@ -17,18 +18,30 @@ typedef struct {
     int  line;
 } Helper;
 
+/* One listing row: an instruction line of the program. start and end are
+ * where its MIPS lines are in the output (ftell offsets), so the optimizer
+ * can count them again after -O1. */
+typedef struct {
+    int  src_line, cisc, mips;
+    long start, end;
+    char src[512];
+} Row;
+
 static const char *cur_file = "<input>";
 static Helper helpers[MAX_HELPERS];
 static int nhelpers;
+static Row *rows;
+static int nrows, rows_cap;
 static long cisc_total, mips_total, helper_total;
+static long helpers_start = -1;         /* offset of the helpers, -1 = none */
 
-void codegen_begin(const char *src_file, FILE *lst)
+void codegen_begin(const char *src_file)
 {
     cur_file = src_file ? src_file : "<input>";
     nhelpers = 0;
+    nrows = 0;
     cisc_total = mips_total = helper_total = 0;
-    if (lst)
-        fprintf(lst, " LINE   CISC   MIPS   SOURCE\n");
+    helpers_start = -1;
 }
 
 /* ---- small helpers ---------------------------------------------------- */
@@ -162,12 +175,31 @@ static int cisc_size(const Line *l)
     return bytes;
 }
 
-static void listing_row(FILE *lst, const Line *l, int cisc, int mips, const char *src)
+static void listing_row(const Line *l, int cisc, int mips, const char *src,
+                        long start, long end)
 {
+    Row *r;
+
     cisc_total += cisc;
     mips_total += mips;
-    if (lst)
-        fprintf(lst, "%5d%7d%7d   %s\n", l->src_line, cisc, mips, src);
+    if (nrows == rows_cap) {
+        int cap = rows_cap ? rows_cap * 2 : 64;
+        Row *bigger = realloc(rows, (size_t)cap * sizeof *rows);
+
+        if (!bigger) {
+            diag_error(cur_file, l->src_line, 0, NULL, "out of memory");
+            return;
+        }
+        rows = bigger;
+        rows_cap = cap;
+    }
+    r = &rows[nrows++];
+    r->src_line = l->src_line;
+    r->cisc = cisc;
+    r->mips = mips;
+    r->start = start;
+    r->end = end;
+    snprintf(r->src, sizeof r->src, "%s", src);
 }
 
 static void emit(FILE *out, const char *line, int *mips)
@@ -197,11 +229,12 @@ static int plain_mips(const Line *l)
 
 /* ---- pass 2 ----------------------------------------------------------- */
 
-void expand_line(const Line *l, FILE *out, FILE *lst)
+void expand_line(const Line *l, FILE *out)
 {
     const Template *t;
     char src[512], buf[256];
     int i, mips = 0, nscaled = 0, first_scaled = -1, bad = 0;
+    long start = ftell(out);
 
     if (l->op[0] == '\0' || l->op[0] == '.') {
         fprintf(out, "%s\n", l->raw);
@@ -237,7 +270,7 @@ void expand_line(const Line *l, FILE *out, FILE *lst)
         if (bad)
             return;
         fprintf(out, "%s\n", l->raw);
-        listing_row(lst, l, cisc_size(l), mips_cost(src), src);
+        listing_row(l, cisc_size(l), mips_cost(src), src, start, ftell(out));
         return;
     }
 
@@ -276,7 +309,7 @@ void expand_line(const Line *l, FILE *out, FILE *lst)
             emit(out, l->ops[i].suffix, &mips);
 
     use_helper(t);
-    listing_row(lst, l, cisc_size(l), mips, src);
+    listing_row(l, cisc_size(l), mips, src, start, ftell(out));
 }
 
 void append_helpers(FILE *out, const char *rt_dir)
@@ -285,6 +318,7 @@ void append_helpers(FILE *out, const char *rt_dir)
 
     if (nhelpers == 0)
         return;
+    helpers_start = ftell(out);
     fprintf(out, "\n# ---- helpers ----\n");
     for (i = 0; i < nhelpers; i++) {
         char path[PATH_MAX], line[1024];
@@ -309,12 +343,48 @@ void append_helpers(FILE *out, const char *rt_dir)
     }
 }
 
-void write_listing_totals(FILE *lst)
+void listing_recount_begin(void)
+{
+    int i;
+
+    for (i = 0; i < nrows; i++)
+        rows[i].mips = 0;
+    mips_total = helper_total = 0;
+}
+
+void listing_count(long offset, int cost)
+{
+    int lo = 0, hi = nrows - 1;
+
+    if (helpers_start >= 0 && offset >= helpers_start) {
+        helper_total += cost;
+        return;
+    }
+    mips_total += cost;
+    while (lo <= hi) {                  /* rows are in output order */
+        int mid = (lo + hi) / 2;
+
+        if (offset < rows[mid].start)
+            hi = mid - 1;
+        else if (offset >= rows[mid].end)
+            lo = mid + 1;
+        else {
+            rows[mid].mips += cost;
+            return;
+        }
+    }
+    /* not inside a row (cannot happen with unfold output): only the total */
+}
+
+void write_listing(FILE *lst)
 {
     long all = mips_total + helper_total;
+    int i;
 
-    if (!lst)
-        return;
+    fprintf(lst, " LINE   CISC   MIPS   SOURCE\n");
+    for (i = 0; i < nrows; i++)
+        fprintf(lst, "%5d%7d%7d   %s\n", rows[i].src_line, rows[i].cisc, rows[i].mips,
+                rows[i].src);
     fprintf(lst, "\nTotals\n");
     fprintf(lst, "  CISC program size          : %ld bytes\n", cisc_total);
     if (helper_total)

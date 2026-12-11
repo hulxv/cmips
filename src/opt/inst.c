@@ -526,14 +526,27 @@ Inst *read_mips(const char *path)
         return NULL;
     }
 
+    Inst *list = read_mips_file(file, path);
+
+    fclose(file);
+    return list;
+}
+
+Inst *read_mips_file(FILE *file, const char *path)
+{
     Inst *head = NULL;
     Inst *tail = NULL;
 
     char line[1024];
     Label *pending_labels = NULL;
 
-    while (fgets(line, sizeof(line), file))
+    for (;;)
     {
+        long offset = ftell(file);
+
+        if (!fgets(line, sizeof(line), file))
+            break;
+
         char original[1024];
         snprintf(original, sizeof(original), "%s", line);
 
@@ -558,6 +571,7 @@ Inst *read_mips(const char *path)
             if (!append_source_line(&head, &tail, type, original))
                 goto allocation_error;
 
+            tail->offset = offset;
             continue;
         }
 
@@ -578,6 +592,7 @@ Inst *read_mips(const char *path)
                         &head, &tail, REC_LABEL, original))
                     goto allocation_error;
 
+                tail->offset = offset;
                 continue;
             }
         }
@@ -589,6 +604,7 @@ Inst *read_mips(const char *path)
                     &head, &tail, REC_DIRECTIVE, original))
                 goto allocation_error;
 
+            tail->offset = offset;
             tail->labels = pending_labels;
 
             if (pending_labels)
@@ -611,6 +627,7 @@ Inst *read_mips(const char *path)
         }
 
         inst->type = REC_INSTRUCTION;
+        inst->offset = offset;
 
         snprintf(inst->source, sizeof(inst->source), "%s", original);
         snprintf(inst->raw, sizeof(inst->raw), "%s", current);
@@ -643,13 +660,11 @@ Inst *read_mips(const char *path)
         goto allocation_error;
     }
 
-    fclose(file);
     free_labels(pending_labels);
 
     return head;
 
 allocation_error:
-    fclose(file);
     free_instructions(head);
     free_labels(pending_labels);
     return NULL;
@@ -688,4 +703,245 @@ static void tokenize_operands(Inst *inst)
 
         token = strtok(NULL, ",");
     }
+}
+
+/* ---- Writer ----------------------------------------------------------- */
+
+#define MAX_LINE_LABELS 8
+
+/* The labels a source line starts with ("a: b: lw ..."), and in rest the
+ * text after them without the comment, as read_mips() stores it in raw. */
+static int line_labels(const char *source, char names[][64], char *rest,
+                       size_t rest_size)
+{
+    char buffer[1024];
+    int count = 0;
+
+    snprintf(buffer, sizeof(buffer), "%s", source);
+    remove_comment(buffer);
+
+    while (count < MAX_LINE_LABELS &&
+           extract_label(buffer, names[count], 64))
+        count++;
+
+    snprintf(rest, rest_size, "%s", trim(buffer));
+    return count;
+}
+
+static int was_printed(const Label *printed, const char *name)
+{
+    for (; printed; printed = printed->next)
+    {
+        if (strcmp(printed->name, name) == 0)
+            return 1;
+    }
+
+    return 0;
+}
+
+/* Print "name:" unless it was printed before. */
+static void print_label(FILE *out, Label **printed, const char *name)
+{
+    if (was_printed(*printed, name))
+        return;
+
+    fprintf(out, "%s:\n", name);
+    append_label(printed, name);
+}
+
+/* Print a source line as it was read, with a newline at the end. */
+static void print_source(FILE *out, const char *source)
+{
+    size_t len = strlen(source);
+
+    fputs(source, out);
+
+    if (len == 0 || source[len - 1] != '\n')
+        fputc('\n', out);
+}
+
+/* The screen column after the first n characters of s (tabs every 8). */
+static int column_of(const char *s, size_t n)
+{
+    int col = 0;
+
+    for (size_t i = 0; i < n && s[i]; i++)
+        col = s[i] == '\t' ? (col / 8 + 1) * 8 : col + 1;
+
+    return col;
+}
+
+static void pad_to(FILE *out, int *col, int want)
+{
+    if (want <= *col)
+        want = *col + 1;
+
+    for (; *col < want; (*col)++)
+        fputc(' ', out);
+}
+
+/* Print `text` (an instruction or directive, without labels) laid out like
+ * the source line it replaces: the same indent, the operands and the
+ * comment at the same columns, the comment kept. The first `nlabels`
+ * labels of the source line are kept when keep_labels is 1, else they
+ * become spaces (they were printed on their own lines). */
+static void print_like(FILE *out, const char *source, int nlabels,
+                       int keep_labels, const char *text)
+{
+    char line[1024], code[1024];
+    size_t end, start = 0, op_end, args;
+    const char *comment, *text_args;
+    int col;
+
+    snprintf(line, sizeof(line), "%s", source);
+    line[strcspn(line, "\r\n")] = '\0';
+    snprintf(code, sizeof(code), "%s", line);
+    remove_comment(code);
+    end = strlen(code);
+    comment = line[end] == '#' ? line + end : NULL;
+
+    /* skip the labels, then the old instruction's name */
+    for (int i = 0; i < nlabels; i++)
+    {
+        char *colon;
+
+        while (isspace((unsigned char)code[start]))
+            start++;
+        colon = strchr(code + start, ':');
+        if (!colon)
+            break;
+        start = (size_t)(colon - code) + 1;
+    }
+    while (isspace((unsigned char)code[start]))
+        start++;
+    op_end = start;
+    while (code[op_end] && !isspace((unsigned char)code[op_end]))
+        op_end++;
+    args = op_end;
+    while (isspace((unsigned char)code[args]))
+        args++;
+
+    for (size_t i = 0; i < start; i++)
+        fputc(keep_labels || isspace((unsigned char)line[i]) ? line[i] : ' ', out);
+    col = column_of(line, start);
+
+    /* the new name, then its operands where the old ones started */
+    text_args = text + strcspn(text, " \t");
+    fprintf(out, "%.*s", (int)(text_args - text), text);
+    col += (int)(text_args - text);
+    while (isspace((unsigned char)*text_args))
+        text_args++;
+    if (*text_args)
+    {
+        pad_to(out, &col, code[args] ? column_of(line, args) : 0);
+        fputs(text_args, out);
+        col += (int)strlen(text_args);
+    }
+
+    if (comment)
+    {
+        pad_to(out, &col, column_of(line, end));
+        fputs(comment, out);
+    }
+    fputc('\n', out);
+}
+
+/* Write the list back as MIPS text. A line that no rule changed comes out
+ * exactly as it was read (spacing and comment included); a changed line is
+ * written from raw, laid out like the line it replaces (print_like). Every label is written once: a label of
+ * a deleted instruction moves to the next one (sweep_eliminated), so it can
+ * show up again in a later labels list. */
+void write_mips(const Inst *list, FILE *out)
+{
+    Label *printed = NULL;
+
+    for (const Inst *node = list; node; node = node->next)
+    {
+        char names[MAX_LINE_LABELS][64];
+        char rest[1024];
+        int count, fresh = 1;
+
+        if (node->type == REC_BLANK || node->type == REC_COMMENT)
+        {
+            print_source(out, node->source);
+            continue;
+        }
+
+        count = line_labels(node->source, names, rest, sizeof(rest));
+
+        for (int i = 0; i < count; i++)
+        {
+            if (was_printed(printed, names[i]))
+                fresh = 0;
+        }
+
+        if (node->type == REC_INSTRUCTION)
+        {
+            if (node->eliminated)
+            {
+                /* Not swept: the instruction goes, its labels stay. */
+                for (int i = 0; i < count; i++)
+                    print_label(out, &printed, names[i]);
+
+                for (const Label *l = node->labels; l; l = l->next)
+                    print_label(out, &printed, l->name);
+
+                continue;
+            }
+
+            /* Labels inherited from a deleted instruction. */
+            for (const Label *l = node->labels; l; l = l->next)
+            {
+                int on_this_line = 0;
+
+                for (int i = 0; i < count; i++)
+                {
+                    if (strcmp(names[i], l->name) == 0)
+                        on_this_line = 1;
+                }
+
+                if (!on_this_line)
+                    print_label(out, &printed, l->name);
+            }
+
+            if (fresh)
+            {
+                if (strcmp(rest, node->raw) == 0)
+                    print_source(out, node->source);
+                else
+                    print_like(out, node->source, count, 1, node->raw);
+
+                for (int i = 0; i < count; i++)
+                    append_label(&printed, names[i]);
+            }
+            else
+            {
+                for (int i = 0; i < count; i++)
+                    print_label(out, &printed, names[i]);
+
+                print_like(out, node->source, count, 0, node->raw);
+            }
+
+            continue;
+        }
+
+        /* REC_LABEL and REC_DIRECTIVE */
+        if (fresh)
+        {
+            print_source(out, node->source);
+
+            for (int i = 0; i < count; i++)
+                append_label(&printed, names[i]);
+        }
+        else
+        {
+            for (int i = 0; i < count; i++)
+                print_label(out, &printed, names[i]);
+
+            if (rest[0])
+                print_like(out, node->source, count, 0, rest);
+        }
+    }
+
+    free_labels(printed);
 }

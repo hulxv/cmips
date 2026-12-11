@@ -36,6 +36,10 @@ typedef enum {
     RULE_COUNT
 } Rule;
 
+/* "forward", "reload", ...: the names for -f<name>, in Rule order
+ * (src/opt/opt.c). */
+extern const char *const rule_names[RULE_COUNT];
+
 /* Command line options shared by unfold and opt. */
 #define MAX_DIRS 16
 

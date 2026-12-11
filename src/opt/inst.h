@@ -1,6 +1,8 @@
 #ifndef CISCIFY_INST_H
 #define CISCIFY_INST_H
 
+#include <stdio.h>
+
 typedef enum
 {
     MEM_NONE,
@@ -57,12 +59,15 @@ typedef struct Inst
 
     char source[1024];
     char raw[512];
+    long offset;        /* where the line started in the input (ftell) */
 
     struct Inst *prev;
     struct Inst *next;
 } Inst;
 
 Inst *read_mips(const char *path);
+Inst *read_mips_file(FILE *file, const char *name);
+void write_mips(const Inst *list, FILE *out);
 
 int same_register(const char *a, const char *b);
 
