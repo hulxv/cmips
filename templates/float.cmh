@@ -1,0 +1,80 @@
+# float.cmh - Coprocessor 1 floating-point instructions (extra)
+
+.inst fmov FM                   # F = M
+    lwc1    %0, %1
+.end_inst
+
+.inst fmov MF                   # M = F
+    swc1    %1, %0
+.end_inst
+
+.inst fadd FM                   # F = F + M
+    lwc1    $f30, %1
+    add.s   %0, %0, $f30
+.end_inst
+
+.inst fsub FM                   # F = F - M
+    lwc1    $f30, %1
+    sub.s   %0, %0, $f30
+.end_inst
+
+.inst fmul FM                   # F = F * M
+    lwc1    $f30, %1
+    mul.s   %0, %0, $f30
+.end_inst
+
+.inst fdiv FM                   # F = F / M
+    lwc1    $f30, %1
+    div.s   %0, %0, $f30
+.end_inst
+
+.inst fadd MF                   # M = M + F
+    lwc1    $f30, %0
+    add.s   $f30, $f30, %1
+    swc1    $f30, %0
+.end_inst
+
+.inst fsqrt FM                  # F = sqrt(M)
+    lwc1    $f30, %1
+    sqrt.s  %0, $f30
+.end_inst
+
+.inst fjl FFL                   # jump to L if F1 < F2
+    c.lt.s  %0, %1
+    bc1t    %2
+.end_inst
+
+.inst fjeq FFL                  # jump to L if F1 == F2
+    c.eq.s  %0, %1
+    bc1t    %2
+.end_inst
+
+.inst fsin FM helper=sin        # F = sin(M)
+    lwc1    $f12, %1
+    addiu   $sp, $sp, -4
+    sw      $ra, 0($sp)
+    jal     __rt_sin
+    lw      $ra, 0($sp)
+    addiu   $sp, $sp, 4
+    mov.s   %0, $f0
+.end_inst
+
+.inst fcos FM helper=cos        # F = cos(M)
+    lwc1    $f12, %1
+    addiu   $sp, $sp, -4
+    sw      $ra, 0($sp)
+    jal     __rt_cos
+    lw      $ra, 0($sp)
+    addiu   $sp, $sp, 4
+    mov.s   %0, $f0
+.end_inst
+
+.inst fexp FM helper=exp        # F = e^M
+    lwc1    $f12, %1
+    addiu   $sp, $sp, -4
+    sw      $ra, 0($sp)
+    jal     __rt_exp
+    lw      $ra, 0($sp)
+    addiu   $sp, $sp, 4
+    mov.s   %0, $f0
+.end_inst
