@@ -1,0 +1,108 @@
+# opt_heavy: CISC-style workloads with loops, memory operations, and calls.
+# Expected output: 5050, 338350, 50, 5050, 1330, 95 (one per line)
+
+        .data
+n:      .word 100
+sum:    .word 0
+sumsq:  .word 0
+evens:  .word 0
+total:  .word 0
+count:  .word 0
+limit:  .word 500
+nl:     .asciiz "\n"
+
+        .text
+main:
+        # 1) Calculate sum, sum of squares, and even partial sums.
+        mov     sum, 0
+        mov     sumsq, 0
+        mov     evens, 0
+        li      $t0, 1
+sq_lp:  mul     $t1, $t0, $t0
+        add     sumsq, $t1
+        add     sum, $t0
+        mov     $t2, sum
+        andi    $t2, $t2, 1
+        cmp     $t2, 0
+        jnz     odd
+        inc     evens
+odd:    inc     $t0
+        cmp     $t0, n
+        jle     sq_lp
+
+        mov     $t3, sum
+        print_int $t3
+        print_str nl
+        mov     $t3, sumsq
+        print_int $t3
+        print_str nl
+        mov     $t3, evens
+        print_int $t3
+        print_str nl
+
+        # 2) Calculate the sum using the closed-form formula n(n+1)/2.
+        mov     $t1, n
+        mov     $t2, n
+        inc     $t2
+        mul     $t1, $t1, $t2
+        sra     $t1, $t1, 1
+        print_int $t1
+        print_str nl
+
+        # 3) Calculate sum(k*k - k(k+1)/2) for k = 1..20.
+        mov     total, 0
+        li      $s0, 1
+fn_lp:  move    $a0, $s0
+        call    square
+        push    $v0
+        move    $a0, $s0
+        call    tri
+        pop     $t1
+        subu    $t1, $t1, $v0
+        add     total, $t1
+        inc     $s0
+        cmp     $s0, 20
+        jle     fn_lp
+        mov     $t3, total
+        print_int $t3
+        print_str nl
+
+        # 4) Count primes up to limit, checking odd divisors.
+        mov     count, 1
+        li      $s0, 3
+outer:  li      $s1, 3
+inner:  mul     $t0, $s1, $s1
+        cmp     $t1, $zero
+        cmp     $t0, $s0
+        jg      prime
+        div     $s0, $s1
+        mfhi    $t1
+        cmp     $t1, $zero
+        jz      composite
+        inc     $s1
+        inc     $s1
+        jmp     inner
+composite:
+        jmp     next
+prime:  inc     count
+        jmp     next
+next:   inc     $s0
+        inc     $s0
+        cmp     $s0, limit
+        jle     outer
+        mov     $t3, count
+        print_int $t3
+        print_str nl
+        exit
+
+# square: $v0 = $a0 * $a0
+square: push    $a0
+        pop     $t0
+        mul     $v0, $t0, $t0
+        ret
+
+# tri: $v0 = $a0 * ($a0 + 1) / 2
+tri:    addiu   $t0, $a0, 1
+        mul     $v0, $a0, $t0
+        sra     $v0, $v0, 1
+        ret
