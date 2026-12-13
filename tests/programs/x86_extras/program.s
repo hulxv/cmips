@@ -3,7 +3,7 @@
 var:
 .word 0
 bytes:
-.byte 0x80, 0x7f
+.byte -128, 127
 okmsg:
 .asciiz "PASS x86_extras\n"
 f_setcc:
