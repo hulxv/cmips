@@ -1,0 +1,354 @@
+# x86_extras: uses every group of issue #30. Prints PASS x86_extras, or FAIL <group>.
+.data
+var:     .word 0
+bytes:   .byte 0x80, 0x7f
+okmsg:   .asciiz "PASS x86_extras\n"
+f_setcc: .asciiz "FAIL setcc\n"
+f_cmov:  .asciiz "FAIL cmovcc\n"
+f_test:  .asciiz "FAIL test\n"
+f_arith: .asciiz "FAIL neg/not/shift/imul\n"
+f_byte:  .asciiz "FAIL movzx/movsx\n"
+f_frame: .asciiz "FAIL frames\n"
+f_integ: .asciiz "FAIL integration\n"
+.text
+.globl main
+main:
+    li   $s0, 3
+    li   $s1, 5
+    cmp  $s0, $s1
+    setz $t0
+    setnz $t1
+    setl $t2
+    setg $t3
+    setle $t4
+    setge $t5
+    li   $a1, 0
+    bne  $t0, $a1, fail_setcc
+    li   $a1, 1
+    bne  $t1, $a1, fail_setcc
+    li   $a1, 1
+    bne  $t2, $a1, fail_setcc
+    li   $a1, 0
+    bne  $t3, $a1, fail_setcc
+    li   $a1, 1
+    bne  $t4, $a1, fail_setcc
+    li   $a1, 0
+    bne  $t5, $a1, fail_setcc
+    li   $s0, 5
+    li   $s1, 5
+    cmp  $s0, $s1
+    setz $t0
+    setnz $t1
+    setl $t2
+    setg $t3
+    setle $t4
+    setge $t5
+    li   $a1, 1
+    bne  $t0, $a1, fail_setcc
+    li   $a1, 0
+    bne  $t1, $a1, fail_setcc
+    li   $a1, 0
+    bne  $t2, $a1, fail_setcc
+    li   $a1, 0
+    bne  $t3, $a1, fail_setcc
+    li   $a1, 1
+    bne  $t4, $a1, fail_setcc
+    li   $a1, 1
+    bne  $t5, $a1, fail_setcc
+    li   $s0, 7
+    li   $s1, 5
+    cmp  $s0, $s1
+    setz $t0
+    setnz $t1
+    setl $t2
+    setg $t3
+    setle $t4
+    setge $t5
+    li   $a1, 0
+    bne  $t0, $a1, fail_setcc
+    li   $a1, 1
+    bne  $t1, $a1, fail_setcc
+    li   $a1, 0
+    bne  $t2, $a1, fail_setcc
+    li   $a1, 1
+    bne  $t3, $a1, fail_setcc
+    li   $a1, 0
+    bne  $t4, $a1, fail_setcc
+    li   $a1, 1
+    bne  $t5, $a1, fail_setcc
+    li   $s0, 3
+    li   $s1, 5
+    cmp  $s0, $s1
+    li   $t0, 0
+    li   $t6, 9
+    cmovz $t0, $t6
+    li   $t1, 0
+    li   $t6, 9
+    cmovnz $t1, $t6
+    li   $t2, 0
+    li   $t6, 9
+    cmovl $t2, $t6
+    li   $t3, 0
+    li   $t6, 9
+    cmovg $t3, $t6
+    li   $t4, 0
+    li   $t6, 9
+    cmovle $t4, $t6
+    li   $t5, 0
+    li   $t6, 9
+    cmovge $t5, $t6
+    li   $a1, 0
+    bne  $t0, $a1, fail_cmov
+    li   $a1, 9
+    bne  $t1, $a1, fail_cmov
+    li   $a1, 9
+    bne  $t2, $a1, fail_cmov
+    li   $a1, 0
+    bne  $t3, $a1, fail_cmov
+    li   $a1, 9
+    bne  $t4, $a1, fail_cmov
+    li   $a1, 0
+    bne  $t5, $a1, fail_cmov
+    li   $s0, 5
+    li   $s1, 5
+    cmp  $s0, $s1
+    li   $t0, 0
+    li   $t6, 9
+    cmovz $t0, $t6
+    li   $t1, 0
+    li   $t6, 9
+    cmovnz $t1, $t6
+    li   $t2, 0
+    li   $t6, 9
+    cmovl $t2, $t6
+    li   $t3, 0
+    li   $t6, 9
+    cmovg $t3, $t6
+    li   $t4, 0
+    li   $t6, 9
+    cmovle $t4, $t6
+    li   $t5, 0
+    li   $t6, 9
+    cmovge $t5, $t6
+    li   $a1, 9
+    bne  $t0, $a1, fail_cmov
+    li   $a1, 0
+    bne  $t1, $a1, fail_cmov
+    li   $a1, 0
+    bne  $t2, $a1, fail_cmov
+    li   $a1, 0
+    bne  $t3, $a1, fail_cmov
+    li   $a1, 9
+    bne  $t4, $a1, fail_cmov
+    li   $a1, 9
+    bne  $t5, $a1, fail_cmov
+    li   $s0, 7
+    li   $s1, 5
+    cmp  $s0, $s1
+    li   $t0, 0
+    li   $t6, 9
+    cmovz $t0, $t6
+    li   $t1, 0
+    li   $t6, 9
+    cmovnz $t1, $t6
+    li   $t2, 0
+    li   $t6, 9
+    cmovl $t2, $t6
+    li   $t3, 0
+    li   $t6, 9
+    cmovg $t3, $t6
+    li   $t4, 0
+    li   $t6, 9
+    cmovle $t4, $t6
+    li   $t5, 0
+    li   $t6, 9
+    cmovge $t5, $t6
+    li   $a1, 0
+    bne  $t0, $a1, fail_cmov
+    li   $a1, 9
+    bne  $t1, $a1, fail_cmov
+    li   $a1, 0
+    bne  $t2, $a1, fail_cmov
+    li   $a1, 9
+    bne  $t3, $a1, fail_cmov
+    li   $a1, 0
+    bne  $t4, $a1, fail_cmov
+    li   $a1, 9
+    bne  $t5, $a1, fail_cmov
+    li   $s0, 0xF0
+    li   $s1, 0x0F
+    test $s0, $s1
+    jnz  fail_test   # no common bits -> zero
+    li   $s1, 0x30
+    test $s0, $s1
+    jz   fail_test   # common bits -> nonzero
+    test $s0, 0x0F
+    jnz  fail_test
+    test $s0, 0x80
+    jz   fail_test
+    li   $t0, 5
+    neg  $t0
+    li   $a1, -5
+    bne  $t0, $a1, fail_arith
+    li   $t0, 0
+    not  $t0
+    li   $a1, -1
+    bne  $t0, $a1, fail_arith
+    li   $t0, 3
+    shl  $t0, 4
+    li   $a1, 48
+    bne  $t0, $a1, fail_arith
+    li   $t0, 0x80
+    shr  $t0, 3
+    li   $a1, 16
+    bne  $t0, $a1, fail_arith
+    li   $t0, -16
+    sar  $t0, 2
+    li   $a1, -4
+    bne  $t0, $a1, fail_arith
+    li   $t0, 6
+    imul $t0, 7
+    li   $a1, 42
+    bne  $t0, $a1, fail_arith
+    li   $t0, 5
+    sw   $t0, var
+    neg  var
+    lw   $t1, var
+    li   $a1, -5
+    bne  $t1, $a1, fail_arith
+    li   $t0, 0
+    sw   $t0, var
+    not  var
+    lw   $t1, var
+    li   $a1, -1
+    bne  $t1, $a1, fail_arith
+    li   $t0, 3
+    sw   $t0, var
+    shl  var, 4
+    lw   $t1, var
+    li   $a1, 48
+    bne  $t1, $a1, fail_arith
+    li   $t0, 128
+    sw   $t0, var
+    shr  var, 3
+    lw   $t1, var
+    li   $a1, 16
+    bne  $t1, $a1, fail_arith
+    li   $t0, -16
+    sw   $t0, var
+    sar  var, 2
+    lw   $t1, var
+    li   $a1, -4
+    bne  $t1, $a1, fail_arith
+    li   $t0, 7
+    sw   $t0, var
+    li   $t0, 6
+    imul $t0, var
+    li   $a1, 42
+    bne  $t0, $a1, fail_arith
+    movzx $t0, bytes
+    li   $a1, 128
+    bne  $t0, $a1, fail_byte
+    movsx $t0, bytes
+    li   $a1, -128
+    bne  $t0, $a1, fail_byte
+    la   $s0, bytes
+    movzx $t0, 1($s0)
+    li   $a1, 127
+    bne  $t0, $a1, fail_byte
+    movsx $t0, 1($s0)
+    li   $a1, 127
+    bne  $t0, $a1, fail_byte
+    move $s7, $sp
+    li   $s0, 11
+    li   $s1, 22
+    pusha
+    li   $s0, 0
+    li   $s1, 0
+    popa
+    li   $a1, 11
+    bne  $s0, $a1, fail_frame
+    li   $a1, 22
+    bne  $s1, $a1, fail_frame
+    li   $fp, 1234
+    push 20
+    call func
+    addiu $sp, $sp, 4
+    li   $a1, 41
+    bne  $v0, $a1, fail_frame
+    li   $a1, 1234
+    bne  $fp, $a1, fail_frame
+    bne  $sp, $s7, fail_frame
+    # ---- integration: enter/pusha + cmp + neg + cmovl + popa/leave, then test/shr/setnz/loop ----
+    li   $s0, 777            # must survive absmax (pusha/popa)
+    push -9
+    push 4
+    call absmax              # max(|-9|, |4|) = 9
+    addiu $sp, $sp, 8
+    li   $a1, 9
+    bne  $v0, $a1, fail_integ
+    li   $a1, 777
+    bne  $s0, $a1, fail_integ
+    li   $s1, 0xB5           # popcount(10110101b) = 5
+    li   $t1, 0
+    li   $t3, 8
+pc_loop:
+    test $s1, 1
+    setnz $t2
+    addu $t1, $t1, $t2
+    shr  $s1, 1
+    loop $t3, pc_loop
+    li   $a1, 5
+    bne  $t1, $a1, fail_integ
+    bne  $sp, $s7, fail_integ
+    print_str okmsg
+    exit
+func:                       # func(a) = a*2+1, arg at 8($fp)
+    enter 8
+    lw   $t0, 8($fp)
+    shl  $t0, 1
+    sw   $t0, -4($fp)
+    lw   $v0, -4($fp)
+    addiu $v0, $v0, 1
+    leave
+    ret
+absmax:                     # args: 8($fp)=last pushed, 12($fp)=first pushed
+    enter 0
+    pusha
+    lw   $s0, 8($fp)
+    lw   $s1, 12($fp)
+    move $t0, $s0
+    neg  $t0
+    cmp  $s0, $zero
+    cmovl $s0, $t0           # s0 = |s0|
+    move $t0, $s1
+    neg  $t0
+    cmp  $s1, $zero
+    cmovl $s1, $t0           # s1 = |s1|
+    cmp  $s0, $s1
+    move $v0, $s0
+    cmovl $v0, $s1           # v0 = max
+    popa
+    leave
+    ret
+fail_setcc:
+    print_str f_setcc
+    exit
+fail_cmov:
+    print_str f_cmov
+    exit
+fail_test:
+    print_str f_test
+    exit
+fail_arith:
+    print_str f_arith
+    exit
+fail_byte:
+    print_str f_byte
+    exit
+fail_frame:
+    print_str f_frame
+    exit
+fail_integ:
+    print_str f_integ
+    exit
