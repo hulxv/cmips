@@ -6,108 +6,108 @@
     sltiu %0, $t8, 1
 .end_inst
 .inst setnz R
-    sltu  %0, $zero, $t8
+    sltu %0, $zero, $t8
 .end_inst
 .inst setl R
-    slt   %0, $t8, $zero
+    slt %0, $t8, $zero
 .end_inst
 .inst setg R
-    slt   %0, $zero, $t8
+    slt %0, $zero, $t8
 .end_inst
 .inst setle R
-    slti  %0, $t8, 1
+    slti %0, $t8, 1
 .end_inst
 .inst setge R
-    slt   %0, $t8, $zero
-    xori  %0, %0, 1
+    slt %0, $t8, $zero
+    xori %0, %0, 1
 .end_inst
 
 # ---- 2. cmovcc RR: copy %1 into %0 only if the condition holds ----
 .inst cmovz RR
-    movz  %0, %1, $t8
+    movz %0, %1, $t8
 .end_inst
 .inst cmovnz RR
-    movn  %0, %1, $t8
+    movn %0, %1, $t8
 .end_inst
 .inst cmovl RR
-    slt   $t9, $t8, $zero
-    movn  %0, %1, $t9
+    slt $t9, $t8, $zero
+    movn %0, %1, $t9
 .end_inst
 .inst cmovge RR
-    slt   $t9, $t8, $zero
-    movz  %0, %1, $t9
+    slt $t9, $t8, $zero
+    movz %0, %1, $t9
 .end_inst
 .inst cmovg RR
-    slt   $t9, $zero, $t8
-    movn  %0, %1, $t9
+    slt $t9, $zero, $t8
+    movn %0, %1, $t9
 .end_inst
 .inst cmovle RR
-    slt   $t9, $zero, $t8
-    movz  %0, %1, $t9
+    slt $t9, $zero, $t8
+    movz %0, %1, $t9
 .end_inst
 
 # ---- 3. test: flags from AND (jz/jnz then work as after cmp) ----
 .inst test RR
-    and   $t8, %0, %1
+    and $t8, %0, %1
 .end_inst
 .inst test RI           # immediate must be 0..65535 (andi zero-extends)
-    andi  $t8, %0, %1
+    andi $t8, %0, %1
 .end_inst
 
 # ---- 4. one-operand arithmetic, R and M forms ----
 .inst neg R
-    subu  %0, $zero, %0
+    subu %0, $zero, %0
 .end_inst
 .inst neg M
-    lw    $t9, %0
-    subu  $t9, $zero, $t9
-    sw    $t9, %0
+    lw $t9, %0
+    subu $t9, $zero, $t9
+    sw $t9, %0
 .end_inst
 .inst not R
-    nor   %0, %0, $zero
+    nor %0, %0, $zero
 .end_inst
 .inst not M
-    lw    $t9, %0
-    nor   $t9, $t9, $zero
-    sw    $t9, %0
+    lw $t9, %0
+    nor $t9, $t9, $zero
+    sw $t9, %0
 .end_inst
 .inst shl RI
-    sll   %0, %0, %1
+    sll %0, %0, %1
 .end_inst
 .inst shl MI
-    lw    $t9, %0
-    sll   $t9, $t9, %1
-    sw    $t9, %0
+    lw $t9, %0
+    sll $t9, $t9, %1
+    sw $t9, %0
 .end_inst
 .inst shr RI
-    srl   %0, %0, %1
+    srl %0, %0, %1
 .end_inst
 .inst shr MI
-    lw    $t9, %0
-    srl   $t9, $t9, %1
-    sw    $t9, %0
+    lw $t9, %0
+    srl $t9, $t9, %1
+    sw $t9, %0
 .end_inst
 .inst sar RI
-    sra   %0, %0, %1
+    sra %0, %0, %1
 .end_inst
 .inst sar MI
-    lw    $t9, %0
-    sra   $t9, $t9, %1
-    sw    $t9, %0
+    lw $t9, %0
+    sra $t9, $t9, %1
+    sw $t9, %0
 .end_inst
 .inst imul RM
-    lw    $t9, %1
-    mul   %0, %0, $t9
+    lw $t9, %1
+    mul %0, %0, $t9
 .end_inst
 .inst imul RI
-    li    $t9, %1
-    mul   %0, %0, $t9
+    li $t9, %1
+    mul %0, %0, $t9
 .end_inst
 
 # ---- 5. byte loads ----
 .inst movzx RM          # zero-extend
-    lbu   %0, %1
+    lbu %0, %1
 .end_inst
 .inst movsx RM          # sign-extend
-    lb    %0, %1
+    lb %0, %1
 .end_inst
