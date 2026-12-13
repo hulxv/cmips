@@ -159,73 +159,71 @@ fn_lp:  move    $a0, $s0
         li      $s0, 3
 outer:  li      $s1, 3
 inner:  mul     $t0, $s1, $s1
-# line 75: cmp $t1, $zero
-        subu $t8, $t1, $zero
-# line 76: cmp $t0, $s0
+# line 75: cmp $t0, $s0
         subu $t8, $t0, $s0
-# line 77: jg prime
+# line 76: jg prime
         bgtz $t8, prime
         div     $s0, $s1
         mfhi    $t1
-# line 80: cmp $t1, $zero
+# line 79: cmp $t1, $zero
         subu $t8, $t1, $zero
-# line 81: jz composite
+# line 80: jz composite
         beqz $t8, composite
+# line 81: inc $s1
+        addiu $s1, $s1, 1
 # line 82: inc $s1
         addiu $s1, $s1, 1
-# line 83: inc $s1
-        addiu $s1, $s1, 1
-# line 84: jmp inner
+# line 83: jmp inner
         j inner
 composite:
-# line 86: jmp next
+# line 85: jmp next
         j next
 prime:
-# line 87: inc count
+# line 86: inc count
         lw $t9, count
         addiu $t9, $t9, 1
         sw $t9, count
-# line 88: jmp next
+# line 87: jmp next
         j next
 next:
+# line 88: inc $s0
+        addiu $s0, $s0, 1
 # line 89: inc $s0
         addiu $s0, $s0, 1
-# line 90: inc $s0
-        addiu $s0, $s0, 1
-# line 91: cmp $s0, limit
+# line 90: cmp $s0, limit
         lw $t9, limit
         subu $t8, $s0, $t9
-# line 92: jle outer
+# line 91: jle outer
         blez $t8, outer
-# line 93: mov $t3, count
+# line 92: mov $t3, count
         lw $t3, count
-# line 94: print_int $t3
+# line 93: print_int $t3
         move  $a0, $t3
         li    $v0, 1
         syscall
-# line 95: print_str nl
+# line 94: print_str nl
         la    $a0, nl
         li    $v0, 4
         syscall
-# line 96: exit
+# line 95: exit
         li    $v0, 10
         syscall
 
 # square: $v0 = $a0 * $a0
 square:
-# line 99: push $a0
+# line 98: push $a0
         addiu $sp, $sp, -4
         sw    $a0, 0($sp)
-# line 100: pop $t0
+# line 99: pop $t0
         lw    $t0, 0($sp)
         addiu $sp, $sp, 4
         mul     $v0, $t0, $t0
-# line 102: ret
+# line 101: ret
         jr    $ra
 
 # tri: $v0 = $a0 * ($a0 + 1) / 2
 tri:    addiu   $t0, $a0, 1
         mul     $v0, $a0, $t0
         sra     $v0, $v0, 1
-# line 108: ret
+# line 107: ret
         jr    $ra

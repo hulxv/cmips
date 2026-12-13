@@ -19,9 +19,9 @@ main:
         mov     evens, 0
         li      $t0, 1
 sq_lp:  mul     $t1, $t0, $t0
-        add     sumsq, $t1
-        add     sum, $t0
-        mov     $t2, sum
+        add     sumsq, $t1      # sumsq += i*i
+        add     sum, $t0        # sum += i
+        mov     $t2, sum        # forward: the value just stored
         andi    $t2, $t2, 1
         cmp     $t2, 0
         jnz     odd
@@ -72,22 +72,21 @@ fn_lp:  move    $a0, $s0
         li      $s0, 3
 outer:  li      $s1, 3
 inner:  mul     $t0, $s1, $s1
-        cmp     $t1, $zero
         cmp     $t0, $s0
         jg      prime
         div     $s0, $s1
         mfhi    $t1
         cmp     $t1, $zero
-        jz      composite
+        jz      composite       # jump-chain: composite -> next
         inc     $s1
-        inc     $s1
+        inc     $s1             # fold: combine increments
         jmp     inner
 composite:
         jmp     next
 prime:  inc     count
-        jmp     next
+        jmp     next            # jump-next: next label follows
 next:   inc     $s0
-        inc     $s0
+        inc     $s0             # fold: combine increments
         cmp     $s0, limit
         jle     outer
         mov     $t3, count
@@ -96,7 +95,7 @@ next:   inc     $s0
         exit
 
 # square: $v0 = $a0 * $a0
-square: push    $a0
+square: push    $a0             # push-pop: adjacent stack operations
         pop     $t0
         mul     $v0, $t0, $t0
         ret
