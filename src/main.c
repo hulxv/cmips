@@ -7,8 +7,10 @@
 
 #include "common/common.h"
 #include "common/diag.h"
+#include "common/strutil.h"
 #include "opt/opt.h"
 #include "unfold/codegen.h"
+#include "unfold/template.h"
 #include "unfold/unfold.h"
 
 #ifndef CISCIFY_VERSION
@@ -39,6 +41,11 @@ static void usage(FILE *f)
           "  -I <dir>           add a template folder (searched before the\n"
           "                     built-in one)\n"
           "  -L <dir>           helper routine folder (default: built-in rt/)\n"
+          "  -target=<name>     build for this system: mars (default), linux\n"
+          "                     (Linux MIPS, run with qemu-mipsel), or a name\n"
+          "                     that your own templates use with target=\n"
+          "  -D <NAME>=<n>      set the constant %NAME to a number; it wins\n"
+          "                     over a .const line\n"
           "  -save-temps        keep the unfolded MIPS in file.unfold.s\n"
           "  --listing[=file]   write a listing with code sizes (default\n"
           "                     file.lst)\n"
@@ -89,6 +96,7 @@ static int parse_args(int argc, char **argv, Options *o,
 
     memset(o, 0, sizeof *o);
     o->rt_dir = CISCIFY_ROOT "/rt";
+    o->target = "mars";
     for (r = 0; r < RULE_COUNT; r++)
         o->rules[r] = -1;
     *ninputs = 0;
@@ -124,6 +132,43 @@ static int parse_args(int argc, char **argv, Options *o,
             if (!(v = option_value(argc, argv, &i)))
                 return -1;
             o->rt_dir = v;
+        } else if (strncmp(a, "-target=", 8) == 0) {
+            if (!valid_target_name(a + 8)) {
+                diag_error("cmips", 0, 0, NULL, "bad target name '%s'", a + 8);
+                diag_note(NULL, 0, 0, NULL, "use letters, digits, '_' and '-' (at most 31)");
+                return -1;
+            }
+            o->target = a + 8;
+        } else if (strncmp(a, "-D", 2) == 0) {
+            const char *eq;
+            long long num;
+
+            if (!(v = option_value(argc, argv, &i)))
+                return -1;
+            eq = strchr(v, '=');
+            if (!eq) {
+                diag_error("cmips", 0, 0, NULL, "'-D %s' needs a value, like -D NAME=10", v);
+                return -1;
+            }
+            if (o->ndefs == MAX_DEFS) {
+                diag_error("cmips", 0, 0, NULL, "too many -D options (max %d)", MAX_DEFS);
+                return -1;
+            }
+            if ((size_t)(eq - v) >= sizeof o->def_name[0])
+                o->def_name[o->ndefs][0] = '\0';
+            else
+                snprintf(o->def_name[o->ndefs], sizeof o->def_name[0], "%.*s", (int)(eq - v), v);
+            if (!const_name_ok(o->def_name[o->ndefs])) {
+                diag_error("cmips", 0, 0, NULL,
+                           "bad constant name in '-D %s' (A-Z, 0-9 and '_', starting with a letter)", v);
+                return -1;
+            }
+            if (!is_number(eq + 1, &num) || strlen(eq + 1) >= sizeof o->def_value[0]) {
+                diag_error("cmips", 0, 0, NULL, "'-D %s': '%s' is not a number", v, eq + 1);
+                return -1;
+            }
+            snprintf(o->def_value[o->ndefs], sizeof o->def_value[0], "%s", eq + 1);
+            o->ndefs++;
         } else if (strcmp(a, "-O0") == 0) {
             o->opt_level = 0;
         } else if (strcmp(a, "-O") == 0 || strcmp(a, "-O1") == 0) {

@@ -117,11 +117,13 @@ static char kind_letter(Kind k)
     return '?';
 }
 
-/* Fill %0..%3, %u and %% in one body line. */
-static void fill(const char *body, const Line *l, char *out, size_t n)
+/* Fill %0..%3, %u, %% and %NAME (a constant) in one body line. An unknown
+ * constant is an error. Returns 0, or -1 after printing it. */
+static int fill(const char *body, const Template *t, const Line *l, char *out, size_t n)
 {
     size_t k = 0;
     const char *p;
+    int bad = 0;
 
     for (p = body; *p && k < n - 1; p++) {
         const char *put = NULL;
@@ -137,6 +139,26 @@ static void fill(const char *body, const Line *l, char *out, size_t n)
         } else if (*p == 'u') {
             snprintf(num, sizeof num, "%d", l->src_line);
             put = num;
+        } else if (isupper((unsigned char)*p)) {
+            char name[32];
+            size_t m = 0;
+
+            while ((isupper((unsigned char)p[m]) || isdigit((unsigned char)p[m]) || p[m] == '_') &&
+                   m < sizeof name - 1) {
+                name[m] = p[m];
+                m++;
+            }
+            name[m] = '\0';
+            put = const_value(name);
+            if (!put) {
+                diag_error(cur_file, l->src_line, l->op_col, l->raw,
+                           "unknown constant '%s'", name);
+                diag_note(t->file, t->line, 0, NULL, "used by '%s %s', defined here",
+                          t->name, t->kinds[0] ? t->kinds : "-");
+                put = "0";
+                bad = 1;
+            }
+            p += m - 1;
         } else {
             out[k++] = *p;              /* "%%" and anything left over */
             continue;
@@ -145,6 +167,7 @@ static void fill(const char *body, const Line *l, char *out, size_t n)
             out[k++] = *put++;
     }
     out[k] = '\0';
+    return bad ? -1 : 0;
 }
 
 static void use_helper(const Template *t)
@@ -244,6 +267,19 @@ void expand_line(const Line *l, FILE *out)
     collapse(l, src, sizeof src);
     t = find_template(l);
 
+    if (!t) {                           /* there, but only for other targets? */
+        char others[128];
+        const Template *ot = find_template_elsewhere(l, others, sizeof others);
+
+        if (ot) {
+            diag_error(cur_file, l->src_line, l->op_col, l->raw,
+                       "'%s %s' has no template for target '%s'", ot->name,
+                       ot->kinds[0] ? ot->kinds : "-", templates_target());
+            diag_note(ot->file, ot->line, 1, NULL, "it has templates for: %s", others);
+            return;
+        }
+    }
+
     if (!t && template_name_known(l->op) && !plain_mips(l)) {
         char got[32] = "", ok[128];
         size_t k = 0;
@@ -301,7 +337,7 @@ void expand_line(const Line *l, FILE *out)
         if (l->ops[i].prefix[0])
             emit(out, l->ops[i].prefix, &mips);
     for (i = 0; i < t->nlines; i++) {
-        fill(t->body[i], l, buf, sizeof buf);
+        fill(t->body[i], t, l, buf, sizeof buf);
         emit(out, buf, &mips);
     }
     for (i = 0; i < l->nops; i++)
@@ -312,7 +348,7 @@ void expand_line(const Line *l, FILE *out)
     listing_row(l, cisc_size(l), mips, src, start, ftell(out));
 }
 
-void append_helpers(FILE *out, const char *rt_dir)
+void append_helpers(FILE *out, const char *rt_dir, const char *target)
 {
     int i;
 
@@ -324,8 +360,13 @@ void append_helpers(FILE *out, const char *rt_dir)
         char path[PATH_MAX], line[1024];
         FILE *f;
 
-        snprintf(path, sizeof path, "%s/%s.s", rt_dir ? rt_dir : "rt", helpers[i].name);
-        f = fopen(path, "r");
+        snprintf(path, sizeof path, "%s/%s/%s.s", rt_dir ? rt_dir : "rt",
+                 target ? target : "", helpers[i].name);
+        f = target && *target ? fopen(path, "r") : NULL;
+        if (!f) {                       /* not written for this target: the shared one */
+            snprintf(path, sizeof path, "%s/%s.s", rt_dir ? rt_dir : "rt", helpers[i].name);
+            f = fopen(path, "r");
+        }
         if (!f) {
             diag_error(helpers[i].file, helpers[i].line, 0, NULL,
                        "cannot open helper '%s': %s", path, strerror(errno));
