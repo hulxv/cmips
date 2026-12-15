@@ -24,6 +24,7 @@ else()
 endif()
 set(MARS_JAR "${mars_default}" CACHE FILEPATH "MARS jar used by the tests")
 option(TESTS_REQUIRE_MARS "Fail the MARS checks instead of skipping them when MARS is missing" OFF)
+option(TESTS_REQUIRE_QEMU "Fail the Linux checks instead of skipping them when qemu-mipsel or the mipsel-linux-gnu tools are missing" OFF)
 
 add_executable(run_tests tests/run_tests.c)
 add_dependencies(run_tests cmips)
@@ -55,11 +56,16 @@ if(TESTS_REQUIRE_MARS)
 else()
     set(require_mars 0)
 endif()
+if(TESTS_REQUIRE_QEMU)
+    set(require_qemu 1)
+else()
+    set(require_qemu 0)
+endif()
 foreach(group label IN ZIP_LISTS test_groups test_labels)
     add_test(NAME ${group} COMMAND run_tests ${group})
     set_tests_properties(${group} PROPERTIES
         LABELS ${label}
-        ENVIRONMENT "MARS=${MARS_JAR};REQUIRE_MARS=${require_mars}")
+        ENVIRONMENT "MARS=${MARS_JAR};REQUIRE_MARS=${require_mars};REQUIRE_QEMU=${require_qemu}")
 endforeach()
 
 add_custom_target(check

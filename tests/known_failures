@@ -3,3 +3,12 @@
 # the same PR that fixes it.
 
 # templates/data.cmh and templates/stack.cmh are still empty (#14, #16)
+
+# Plain MIPS lines are copied as they are, and a few MARS forms mean something
+# else in GNU as, the assembler of the Linux target (issue #28).
+# float_math prints its numbers with the MARS call print_float ($v0 = 2),
+# which Linux does not have.
+float_math/run-linux
+# opt_heavy has `div $s0, $s1`: MARS only sets HI/LO, GNU as also puts the
+# quotient in $s0. `div $zero, $s0, $s1` is the same in both.
+opt_heavy/run-linux

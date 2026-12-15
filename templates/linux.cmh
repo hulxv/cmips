@@ -1,0 +1,10 @@
+# Templates that GNU as, the assembler of the Linux target (-target=linux),
+# needs written another way. Everything else in this folder works for both
+# MARS and Linux.
+
+# GNU as has no subi: subu with a number does the same.
+.inst sub MI target=linux
+    lw    $t9, %0
+    subu  $t9, $t9, %1
+    sw    $t9, %0
+.end_inst

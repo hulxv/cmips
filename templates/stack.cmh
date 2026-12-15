@@ -1,6 +1,10 @@
 # stack.cmh - stack, functions, loop and system shortcuts
 # Syntax (issue #2): .inst <name> <kinds> ; kinds: R I M L F, '-' = none
 # $t8/$t9 are reserved for templates; user code must not use them.
+#
+# The system shortcuts (exit, print_int, print_str) are written for MARS.
+# `target=linux` templates replace them for Linux MIPS (-target=linux, run
+# with qemu-mipsel); the helpers they use are in rt/linux/.
 
 # ---- push ----
 .inst push R            # push register
@@ -55,8 +59,19 @@
 .end_inst
 
 # ---- system shortcuts ----
+# The only thing that differs for exit is the system call number, so it is a
+# constant (.const, used as %SYS_EXIT); -D SYS_EXIT=<n> changes it.
+.const SYS_EXIT 10                      # MARS
+.const SYS_EXIT 4001 target=linux       # Linux o32 exit
+
 .inst exit -
-    li    $v0, 10
+    li    $v0, %SYS_EXIT
+    syscall
+.end_inst
+
+.inst exit - target=linux               # exit($a0): the status is 0
+    li    $a0, 0
+    li    $v0, %SYS_EXIT
     syscall
 .end_inst
 
@@ -66,10 +81,28 @@
     syscall
 .end_inst
 
+.inst print_int R target=linux helper=print_int     # no such call on Linux
+    move  $a0, %0
+    addiu $sp, $sp, -4
+    sw    $ra, 0($sp)
+    jal   __rt_print_int
+    lw    $ra, 0($sp)
+    addiu $sp, $sp, 4
+.end_inst
+
 .inst print_str M
     la    $a0, %0
     li    $v0, 4
     syscall
+.end_inst
+
+.inst print_str M target=linux helper=print_str     # write(1, string, length)
+    la    $a0, %0
+    addiu $sp, $sp, -4
+    sw    $ra, 0($sp)
+    jal   __rt_print_str
+    lw    $ra, 0($sp)
+    addiu $sp, $sp, 4
 .end_inst
 
 # ---- extra: xchg R, M (not atomic) ----
