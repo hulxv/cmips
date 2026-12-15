@@ -6,13 +6,21 @@
  *   per group.
  *   MARS=/path/to/Mars4_5.jar   (default: Mars4_5.jar in the repo root)
  *   REQUIRE_MARS=1              fail instead of skip when MARS is missing
+ *   QEMU=/path/to/qemu-mipsel   (default: qemu-mipsel from PATH)
+ *   CROSS=mipsel-linux-gnu-     prefix of the cross assembler and linker
+ *   REQUIRE_QEMU=1              fail instead of skip when QEMU or the cross
+ *                               tools are missing
  *
- * tests/programs/<name>/  program.cm, expected.s, expected.txt, program.s
- * tests/errors/<name>.cm  with <name>.err: the first line cmips must print
+ * tests/programs/<name>/  program.cm, expected.s, expected.txt, program.s,
+ *                         and expected.linux.txt when the Linux output differs
+ * tests/errors/<name>.cm  with <name>.err: the first line cmips must print,
+ *                         and <name>.args: extra options for cmips (one line,
+ *                         optional)
  * tests/known_failures    checks that are expected to fail for now
  *
  * Check ids: <name>/unfold, <name>/opt-stable, <name>/size, <name>/size-O1,
  * <name>/run-O0, <name>/run-O1, <name>/run-hand, <name>/run-hand-O1,
+ * <name>/run-linux,
  * errors/<name>, cli/<name>. */
 
 #define _XOPEN_SOURCE 700
@@ -44,6 +52,11 @@ static char cmips[PATH_LEN];
 static char mars[PATH_LEN];
 static char tmp[PATH_LEN];
 static int have_mars;
+
+static char qemu[PATH_LEN];             /* qemu-mipsel */
+static char gas[PATH_LEN], gld[PATH_LEN]; /* the cross assembler and linker */
+static int have_linux;                  /* QEMU and both cross tools work */
+static unsigned run_timeout;            /* seconds a run may take; 0 = no limit */
 
 /* snprintf for paths and ids. A text that does not fit is cut, and the
  * check that uses it then fails. */
@@ -185,6 +198,8 @@ static int run(const char *dir, char *const argv[], const char *out, const char 
     if (pid == 0) {
         if (dir && chdir(dir) != 0)
             _exit(126);
+        if (run_timeout)
+            alarm(run_timeout);         /* a program that never ends is killed */
         redirect(1, out);
         redirect(2, err);
         execvp(argv[0], argv);
@@ -217,6 +232,56 @@ static int mars_size(const char *file)
     if (run(NULL, argv, NULL, NULL) != 0)
         return -1;
     return count_lines(hex);
+}
+
+/* Build a MIPS file for Linux and run it in QEMU, its output into `out`:
+ * ".globl main" is put in front (ld -e main needs a global symbol), then
+ * the cross assembler (as -mips32r2; GNU as starts as mips1), the linker
+ * and qemu-mipsel. A run is stopped after 20 seconds. Returns 0 when the
+ * program exits with 0, otherwise non-zero; `failed` then gets the path of
+ * the file with the messages of the step that failed. */
+static int run_linux(const char *file, const char *name, const char *out, char *failed,
+                     size_t n)
+{
+    char src[PATH_LEN], obj[PATH_LEN], elf[PATH_LEN], log[PATH_LEN];
+    char *text = read_file(file);
+    FILE *f;
+    int code;
+
+    failed[0] = '\0';
+    if (!text)
+        return -1;
+    format(src, sizeof src, "%s/%s.linux.s", tmp, name);
+    format(obj, sizeof obj, "%s/%s.linux.o", tmp, name);
+    format(elf, sizeof elf, "%s/%s.linux.elf", tmp, name);
+    f = fopen(src, "w");
+    if (!f) {
+        free(text);
+        return -1;
+    }
+    fputs(".globl main\n", f);
+    fputs(text, f);
+    fclose(f);
+    free(text);
+
+    format(log, sizeof log, "%s/%s.linux-as.log", tmp, name);
+    format(failed, n, "%s", log);
+    code = run(NULL, (char *[]){ gas, "-mips32r2", "-o", obj, src, NULL }, NULL, log);
+    if (code != 0)
+        return code ? code : -1;
+
+    format(log, sizeof log, "%s/%s.linux-ld.log", tmp, name);
+    format(failed, n, "%s", log);
+    code = run(NULL, (char *[]){ gld, "-e", "main", "-o", elf, obj, NULL }, NULL, log);
+    if (code != 0)
+        return code ? code : -1;
+
+    format(log, sizeof log, "%s/%s.linux-run.log", tmp, name);
+    format(failed, n, "%s", log);
+    run_timeout = 20;
+    code = run(NULL, (char *[]){ qemu, elf, NULL }, out, log);
+    run_timeout = 0;
+    return code;
 }
 
 /* ---- comparing -------------------------------------------------------- */
@@ -379,6 +444,32 @@ static void program_test(const char *name)
         free(second);
     }
 
+    /* the same program built for Linux and run in QEMU. Its output is
+     * expected.txt, or expected.linux.txt when the two systems differ on
+     * purpose (a program that shows which template or constant it got). */
+    format(id, sizeof id, "%s/run-linux", name);
+    if (!have_linux) {
+        test_skip(id);
+    } else {
+        char lin[PATH_LEN], want_lin[PATH_LEN], txt_lin[PATH_LEN], failed[PATH_LEN];
+        char *argv[] = { cmips, "-target=linux", "program.cm", "-o", lin, NULL };
+
+        format(lin, sizeof lin, "%s/%s.target-linux.s", tmp, name);
+        format(want_lin, sizeof want_lin, "%s/expected.linux.txt", dir);
+        if (!exists(want_lin))
+            format(want_lin, sizeof want_lin, "%s/expected.txt", dir);
+        format(txt_lin, sizeof txt_lin, "%s/%s.run-linux.txt", tmp, name);
+        failed[0] = '\0';
+        ok = run(dir, argv, NULL, log) == 0 &&
+             run_linux(lin, name, txt_lin, failed, sizeof failed) == 0 &&
+             same_output(txt_lin, want_lin);
+        if (test_result(id, ok)) {
+            show_file(log, 10);
+            show_file(failed, 10);
+            show_file(txt_lin, 10);
+        }
+    }
+
     if (!have_mars) {
         const char *ids[] = { "size", "size-O1", "run-O0", "run-O1", "run-hand", "run-hand-O1" };
 
@@ -428,15 +519,26 @@ static void program_test(const char *name)
 static void error_test(const char *dir, const char *src)
 {
     char name[256], id[300], out[PATH_LEN], err[PATH_LEN], want_path[PATH_LEN];
-    char got[512], want[512];
-    char *argv[] = { cmips, (char *)src, "-o", out, NULL };
-    int code;
+    char args_path[PATH_LEN], args[512], got[512], want[512];
+    char *argv[16], *word;
+    int code, argc = 0;
 
     format(name, sizeof name, "%.*s", (int)(strlen(src) - 3), src);
     format(id, sizeof id, "errors/%s", name);
     format(out, sizeof out, "%s/%s.s", tmp, name);
     format(err, sizeof err, "%s/%s.err", tmp, name);
     format(want_path, sizeof want_path, "%s/%s.err", dir, name);
+    format(args_path, sizeof args_path, "%s/%s.args", dir, name);
+
+    /* <name>.args: extra options for cmips, on one line (like -target=linux) */
+    first_line(args_path, args, sizeof args);
+    argv[argc++] = cmips;
+    for (word = strtok(args, " \t"); word && argc < 12; word = strtok(NULL, " \t"))
+        argv[argc++] = word;
+    argv[argc++] = (char *)src;
+    argv[argc++] = "-o";
+    argv[argc++] = out;
+    argv[argc] = NULL;
 
     code = run(dir, argv, NULL, err);
     first_line(err, got, sizeof got);
@@ -464,6 +566,25 @@ static void cli(const char *dir, const char *name, int want_code, const char *wa
         printf("        want (exit %d): %s\n", want_code, want);
         printf("        got  (exit %d): %s\n", code, got);
     }
+}
+
+/* Run cmips with argv, its output (-o -) captured; the check passes when the
+ * output has `needle` in it. */
+static void cli_output(const char *dir, const char *id, char *argv[], const char *needle)
+{
+    char out[PATH_LEN];
+    char *text;
+    int code, ok;
+
+    format(out, sizeof out, "%s/cli.out", tmp);
+    code = run(dir, argv, out, NULL);
+    text = read_file(out);
+    ok = code == 0 && text && strstr(text, needle);
+    if (test_result(id, ok)) {
+        printf("        want in the output: %s\n", needle);
+        show_file(out, 6);
+    }
+    free(text);
 }
 
 static void cli_tests(void)
@@ -518,6 +639,46 @@ static void cli_tests(void)
     format(bad_s, sizeof bad_s, "%s/bad.s", dir);
     code = run(dir, (char *[]){ cmips, "bad.cm", NULL }, NULL, NULL);
     test_result("cli/no-output-on-error", code == 1 && !exists(bad_s));
+
+    /* -target: a name that no template or constant mentions is probably a typo */
+    cli(dir, "target-typo", 0,
+        "cmips: warning: no template or constant mentions the target 'linx'",
+        (char *[]){ cmips, "-target=linx", "ok.cm", NULL });
+    cli(dir, "target-linux", 0, "", (char *[]){ cmips, "-target=linux", "ok.cm", NULL });
+    cli(dir, "target-mars", 0, "", (char *[]){ cmips, "-target=mars", "ok.cm", NULL });
+    cli(dir, "target-bad-name", 1, "cmips: error: bad target name 'a b'",
+        (char *[]){ cmips, "-target=a b", "ok.cm", NULL });
+    cli(dir, "target-empty", 1, "cmips: error: bad target name ''",
+        (char *[]){ cmips, "-target=", "ok.cm", NULL });
+    cli(dir, "define-no-value", 1, "cmips: error: '-D X' needs a value, like -D NAME=10",
+        (char *[]){ cmips, "-D", "X", "ok.cm", NULL });
+    cli(dir, "define-bad-name", 1,
+        "cmips: error: bad constant name in '-D x=1' (A-Z, 0-9 and '_', starting with a letter)",
+        (char *[]){ cmips, "-Dx=1", "ok.cm", NULL });
+    cli(dir, "define-not-number", 1, "cmips: error: '-D X=abc': 'abc' is not a number",
+        (char *[]){ cmips, "-DX=abc", "ok.cm", NULL });
+
+    /* constants: -D, then .const for the target, then .const with no target;
+     * the .const lines are not in the output */
+    format(path, sizeof path, "%s/const.cm", dir);
+    write_file(path, ".const X 1\n.const X 5 target=linux\n        .text\nmain:   li $t0, %X\n");
+    cli_output(dir, "cli/const-default", (char *[]){ cmips, "const.cm", "-o", "-", NULL },
+               "li $t0, 1");
+    cli_output(dir, "cli/const-target",
+               (char *[]){ cmips, "-target=linux", "const.cm", "-o", "-", NULL }, "li $t0, 5");
+    cli_output(dir, "cli/const-define",
+               (char *[]){ cmips, "-D", "X=2", "const.cm", "-o", "-", NULL }, "li $t0, 2");
+    cli_output(dir, "cli/const-define-target",
+               (char *[]){ cmips, "-DX=2", "-target=linux", "const.cm", "-o", "-", NULL },
+               "li $t0, 2");
+    format(out, sizeof out, "%s/const.out", tmp);
+    run(dir, (char *[]){ cmips, "const.cm", "-o", "-", NULL }, out, NULL);
+    {
+        char *text = read_file(out);
+
+        test_result("cli/const-line-removed", text && !strstr(text, ".const"));
+        free(text);
+    }
 
     /* a warning is an error under -Werror: no output either */
     format(w_s, sizeof w_s, "%s/w.s", dir);
@@ -599,6 +760,23 @@ int main(int argc, char **argv)
             return 1;
         }
         printf("MARS not found: %s; the MARS checks are skipped\n", mars);
+    }
+
+    env = getenv("QEMU");
+    format(qemu, sizeof qemu, "%s", env && *env ? env : "qemu-mipsel");
+    env = getenv("CROSS");
+    format(gas, sizeof gas, "%sas", env && *env ? env : "mipsel-linux-gnu-");
+    format(gld, sizeof gld, "%sld", env && *env ? env : "mipsel-linux-gnu-");
+    have_linux = run(NULL, (char *[]){ qemu, "--version", NULL }, NULL, NULL) == 0 &&
+                 run(NULL, (char *[]){ gas, "--version", NULL }, NULL, NULL) == 0 &&
+                 run(NULL, (char *[]){ gld, "--version", NULL }, NULL, NULL) == 0;
+    if (!have_linux) {
+        env = getenv("REQUIRE_QEMU");
+        if (env && strcmp(env, "1") == 0) {
+            printf("QEMU or the Linux MIPS tools not found (%s, %s, %s)\n", qemu, gas, gld);
+            return 1;
+        }
+        printf("QEMU or the Linux MIPS tools not found; the run-linux checks are skipped\n");
     }
 
     format(tmp, sizeof tmp, "/tmp/cmips-tests-XXXXXX");

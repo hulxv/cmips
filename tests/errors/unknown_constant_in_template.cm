@@ -1,0 +1,6 @@
+.inst oops -
+    li    $v0, %NOPE
+.end_inst
+
+        .text
+main:   oops

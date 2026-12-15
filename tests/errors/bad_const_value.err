@@ -1,0 +1,1 @@
+bad_const_value.cm:1:10: error: 'abc' is not a number (or it is too long)

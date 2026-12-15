@@ -1,0 +1,1 @@
+unknown_constant_in_template.cm:6:9: error: unknown constant 'NOPE'

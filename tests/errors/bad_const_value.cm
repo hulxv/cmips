@@ -1,0 +1,3 @@
+.const X abc
+        .text
+main:   li $v0, 10

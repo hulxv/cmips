@@ -1,0 +1,6 @@
+.inst beep R target=mars        # exists for MARS only
+    move  $a0, %0
+.end_inst
+
+        .text
+main:   beep $t0

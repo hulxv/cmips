@@ -1,0 +1,1 @@
+no_template_for_target.cm:6:9: error: 'beep R' has no template for target 'linux'
