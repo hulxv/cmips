@@ -21,8 +21,10 @@ void codegen_begin(const char *src_file);
 void expand_line(const Line *l, FILE *out);
 
 /* Append every helper used so far, in order of first use, after a
- * "# ---- helpers ----" line. Each one is <rt_dir>/<name>.s. */
-void append_helpers(FILE *out, const char *rt_dir);
+ * "# ---- helpers ----" line. Each one is <rt_dir>/<target>/<name>.s when
+ * that file exists (a helper written for one target), otherwise
+ * <rt_dir>/<name>.s. */
+void append_helpers(FILE *out, const char *rt_dir, const char *target);
 
 /* The listing: one row per instruction line (source line, CISC bytes, MIPS
  * instructions), then the totals. Call after append_helpers. */
