@@ -1,0 +1,45 @@
+# targets: one program for MARS and for Linux (QEMU).
+# `cmips program.cm` builds it for MARS, the default target. The tests also
+# build it with -target=linux and run it in QEMU. The two systems print
+# different numbers on purpose (expected.txt and expected.linux.txt), so
+# the tests can see which template and which constant each target used.
+
+.const ANSWER 42                        # every target
+.const ANSWER 43 target=linux           # Linux: another number
+
+.inst which -                           # no target=: every target
+    li      $t0, 1
+.end_inst
+
+.inst which - target=linux              # for Linux; wins over the one above
+    li      $t0, 2
+.end_inst
+
+.inst which2 - target=mars              # one template for each target
+    li      $t1, 10
+.end_inst
+
+.inst which2 - target=spim,linux        # a list of targets
+    li      $t1, 20
+.end_inst
+
+        .data
+nl:     .asciiz "\n"
+
+        .text
+main:   which
+        print_int $t0                   # 1 on MARS, 2 on Linux
+        print_str nl
+
+        which2
+        print_int $t1                   # 10 on MARS, 20 on Linux
+        print_str nl
+
+        li      $t2, %ANSWER            # a constant of this program
+        print_int $t2                   # 42 on MARS, 43 on Linux
+        print_str nl
+
+        li      $t3, %SYS_EXIT          # a constant of templates/stack.cmh
+        print_int $t3                   # 10 on MARS, 4001 on Linux
+        print_str nl
+        exit
