@@ -24,6 +24,12 @@ ctest --test-dir build -j8                  # in parallel
 Without MARS (or java) the MARS checks are skipped; configure with
 `-DTESTS_REQUIRE_MARS=ON` to fail instead, as CI does.
 
+The `run-linux` checks need `qemu-mipsel` and the cross assembler and
+linker (`apt install qemu-user binutils-mipsel-linux-gnu`). `QEMU=` is the
+path of `qemu-mipsel` and `CROSS=` the prefix of the tools (default
+`mipsel-linux-gnu-`). Without them the checks are skipped; configure with
+`-DTESTS_REQUIRE_QEMU=ON` to fail instead, as CI does.
+
 The runner is `tests/run_tests.c`, built as `build/run_tests`. You can
 also run it by hand: `build/run_tests [-c path/to/cmips] [group...]`,
 where a group is `programs/<name>`, `errors/<name>`, `cli`, `programs`
@@ -37,15 +43,17 @@ Every check prints a status and an id:
 | `FAIL` | the check failed |
 | `XFAIL` | the check failed, and it is listed in `known_failures` |
 | `XPASS` | the check passed, but it is still in `known_failures`: remove its line (counts as a failure) |
-| `SKIP` | MARS is not available |
+| `SKIP` | MARS, or QEMU and the cross tools for `run-linux`, is not available |
 
-MARS runs with a limit of one million steps, so a program that loops
-forever fails instead of hanging.
+MARS runs with a limit of one million steps, and a program in QEMU is
+stopped after 20 seconds, so a program that loops forever fails instead of
+hanging.
 
 CI (`.github/workflows/ci.yml`) runs the tests on every pull request
 twice: a normal build with `-Werror`, and a build with the address and
 undefined-behaviour sanitizers. It downloads MARS 4.5.1 from
-github.com/dpetersanderson/MARS and checks its SHA-256.
+github.com/dpetersanderson/MARS and checks its SHA-256, and installs
+`qemu-user` and `binutils-mipsel-linux-gnu` for the Linux checks.
 
 ## Layout
 
@@ -59,10 +67,12 @@ tests/
 │       ├── mylib.cmh       a library that program.cm includes
 │       ├── expected.s      what `cmips program.cm` must write (-O0)
 │       ├── expected.txt    what every version must print in MARS
+│       ├── expected.linux.txt  only if Linux must print something else
 │       └── program.s       the same program in hand-written MIPS
 ├── errors/
 │   ├── <name>.cm           a program with one mistake
-│   └── <name>.err          the first line cmips must print for it
+│   ├── <name>.err          the first line cmips must print for it
+│   └── <name>.args         extra cmips options for it (optional, one line)
 └── known_failures          ids of checks that are expected to fail for now
 ```
 
@@ -72,6 +82,7 @@ tests/
 |---|---|
 | `<name>/unfold` | `cmips program.cm` writes the same code as `expected.s`. Spacing and blank lines do not matter. |
 | `<name>/size` | the `MIPS instructions` total in the listing equals the number of instructions MARS assembles (`dump .text HexText`) |
+| `<name>/run-linux` | `cmips -target=linux program.cm` builds a program that, assembled with GNU as, linked with `ld -e main` and run in QEMU (`qemu-mipsel`), prints `expected.linux.txt`, or `expected.txt` when there is none |
 | `<name>/run-O0` | the `-O0` output prints `expected.txt` in MARS |
 | `<name>/run-O1` | the `-O1` output prints `expected.txt` |
 | `<name>/run-hand` | `program.s`, the hand-written MIPS, prints `expected.txt` |
@@ -79,6 +90,15 @@ tests/
 
 The run checks still apply after the optimizer exists: any rule that
 changes what a program prints fails here.
+
+A program test whose plain MIPS lines use something that only MARS has
+(a MARS system call, a MARS-only form) cannot run on Linux; list its
+`run-linux` check in `known_failures`, with the reason.
+
+`programs/targets` shows the target features: the same program prints
+different numbers on MARS and on Linux, because it uses a `target=`
+template, a template for a list of targets, and a `.const` with a value
+for Linux. Its Linux output is `expected.linux.txt`.
 
 ## What each error test checks
 
@@ -96,6 +116,10 @@ including the line and column:
 | `unclosed_inst` | `.inst` without `.end_inst` |
 | `missing_include` | `.include` of a file that does not exist |
 | `scaled_index_conflict` | template writes `$t8` and gets `arr($t0*4)` |
+| `no_template_for_target` | a template that exists only for `target=mars`, built with `-target=linux` (`.args`) |
+| `unknown_constant` | `%SYS_EXITT` in a program line |
+| `unknown_constant_in_template` | `%NOPE` in a template body |
+| `bad_const_value` | `.const X abc` |
 
 The column is where the problem starts, counting from 1: the operand at
 fault, or the mnemonic when no operand is at fault.
@@ -106,7 +130,10 @@ The `cli/<name>` checks run `cmips` on two tiny programs (only plain MIPS,
 so they need no templates): wrong options and their messages, `--help`,
 `--version`, the default output names (`ok.s`, `ok.lst`), `-o -`, and
 that a failed run (an error, or a warning under `-Werror`) writes no
-output file. They are written out in `cli_tests()` in `run_tests.c`.
+output file, `-target=` (a typo is a warning, a bad name an error), and
+`-D` with `.const` (`-D` wins; `.const` for the target wins over the one
+with no target; `.const` lines are not in the output). They are written
+out in `cli_tests()` in `run_tests.c`.
 
 ## Output rules that expected.s fixes
 
