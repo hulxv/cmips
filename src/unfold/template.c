@@ -19,6 +19,67 @@ static int ntable, table_cap;
 static char **loaded;           /* real paths of files already loaded */
 static int nloaded, loaded_cap;
 
+/* ---- the target and the constants ------------------------------------- */
+
+static char cur_target[32] = "mars";
+
+typedef struct {
+    char name[32], value[32];
+    char targets[TPL_TARGETS_LEN];      /* "" = every target */
+    char file[256];                     /* where it was defined */
+    int  line;
+} Const;
+
+static Const *consts;
+static int nconsts, consts_cap;
+
+static struct {                         /* -D NAME=value */
+    char name[32], value[32];
+} defines[MAX_DEFS];
+static int ndefines;
+
+/* 1 if `name` is one of the comma-separated names in `list`. */
+static int list_has(const char *list, const char *name)
+{
+    size_t n = strlen(name);
+    const char *p = list;
+
+    while (*p) {
+        const char *e = strchr(p, ',');
+        size_t len = e ? (size_t)(e - p) : strlen(p);
+
+        if (len == n && strncmp(p, name, n) == 0)
+            return 1;
+        if (!e)
+            break;
+        p = e + 1;
+    }
+    return 0;
+}
+
+/* 1 if two comma lists share a name. */
+static int lists_overlap(const char *a, const char *b)
+{
+    char one[TPL_TARGETS_LEN];
+    const char *p = a;
+
+    while (*p) {
+        const char *e = strchr(p, ',');
+        size_t len = e ? (size_t)(e - p) : strlen(p);
+
+        if (len >= sizeof one)
+            len = sizeof one - 1;
+        memcpy(one, p, len);
+        one[len] = '\0';
+        if (list_has(b, one))
+            return 1;
+        if (!e)
+            break;
+        p = e + 1;
+    }
+    return 0;
+}
+
 static const char *kinds_text(const char *kinds)
 {
     return kinds[0] ? kinds : "-";
@@ -36,6 +97,10 @@ void templates_clear(void)
     free(loaded);
     loaded = NULL;
     nloaded = loaded_cap = 0;
+    free(consts);
+    consts = NULL;
+    nconsts = consts_cap = 0;
+    ndefines = 0;
 }
 
 /* 1 if this file was loaded before; otherwise remember it and return 0. */
@@ -131,6 +196,11 @@ static int check_placeholders(const char *name, const char *kinds,
             p++;
             if (*p == 'u' || *p == '%')
                 continue;
+            if (isupper((unsigned char)*p)) {           /* %NAME: a constant */
+                while (isupper((unsigned char)p[1]) || isdigit((unsigned char)p[1]) || p[1] == '_')
+                    p++;
+                continue;
+            }
             if (isdigit((unsigned char)*p) && *p - '0' < nk)
                 continue;
             if (isdigit((unsigned char)*p))
@@ -139,7 +209,7 @@ static int check_placeholders(const char *name, const char *kinds,
                            *p, name, kinds_text(kinds), nk, nk == 1 ? "" : "s");
             else
                 diag_error(file, line, 0, NULL,
-                           "unknown placeholder '%%%c' in '%s' (use %%0-%%3, %%u or %%%%)",
+                           "unknown placeholder '%%%c' in '%s' (use %%0-%%3, %%u, %%NAME or %%%%)",
                            *p ? *p : ' ', name);
             bad = 1;
             if (!*p)
@@ -149,30 +219,50 @@ static int check_placeholders(const char *name, const char *kinds,
     return bad ? -1 : 0;
 }
 
+/* "print_str M target=linux" */
+static void template_label(char *buf, size_t n, const char *name, const char *kinds,
+                           const char *targets)
+{
+    snprintf(buf, n, "%s %s%s%s", name, kinds_text(kinds), targets[0] ? " target=" : "",
+             targets);
+}
+
 int add_template(const char *name, const char *kinds, const char *helper,
-                 char body[][TPL_LINE_LEN], int nlines,
+                 const char *targets, char body[][TPL_LINE_LEN], int nlines,
                  const char *file, int line)
 {
     Template *t = NULL;
-    int i;
+    char label[128];
+    int i, overlap_warned = 0;
 
+    targets = targets ? targets : "";
     if (check_placeholders(name, kinds, body, nlines, file, line) < 0)
         return -1;
+    template_label(label, sizeof label, name, kinds, targets);
 
     for (i = 0; i < ntable; i++) {
         Template *old = &table[i];
         if (strcmp(old->name, name) != 0 || strcmp(old->kinds, kinds) != 0)
             continue;
-        if (strcmp(old->file, file) == 0) {
-            diag_error(file, line, 0, NULL,
-                       "'%s %s' is already defined at line %d of this file",
-                       name, kinds_text(kinds), old->line);
-            return -1;
+        if (strcmp(old->targets, targets) == 0) {
+            if (strcmp(old->file, file) == 0) {
+                diag_error(file, line, 0, NULL,
+                           "'%s' is already defined at line %d of this file",
+                           label, old->line);
+                return -1;
+            }
+            diag_warning(file, line, 0, NULL, "'%s' replaces the version in %s",
+                         label, old->file);
+            t = old;
+            break;
         }
-        diag_warning(file, line, 0, NULL, "'%s %s' replaces the version in %s",
-                     name, kinds_text(kinds), old->file);
-        t = old;
-        break;
+        if (targets[0] && old->targets[0] && !overlap_warned &&
+            lists_overlap(old->targets, targets)) {
+            diag_warning(file, line, 0, NULL,
+                         "'%s' replaces the version in %s for the targets they share",
+                         label, old->file);
+            overlap_warned = 1;
+        }
     }
 
     if (!t) {
@@ -193,6 +283,7 @@ int add_template(const char *name, const char *kinds, const char *helper,
     snprintf(t->name, sizeof t->name, "%s", name);
     snprintf(t->kinds, sizeof t->kinds, "%s", kinds);
     snprintf(t->helper, sizeof t->helper, "%s", helper ? helper : "");
+    snprintf(t->targets, sizeof t->targets, "%s", targets);
     snprintf(t->file, sizeof t->file, "%s", file);
     t->line = line;
     for (i = 0; i < nlines; i++) {
@@ -218,21 +309,83 @@ static int kind_ok(char k, const Operand *op)
     return 0;
 }
 
+static int matches(const Template *t, const Line *l)
+{
+    int j;
+
+    if (strcmp(t->name, l->op) != 0 || (int)strlen(t->kinds) != l->nops)
+        return 0;
+    for (j = 0; j < l->nops; j++)
+        if (!kind_ok(t->kinds[j], &l->ops[j]))
+            return 0;
+    return 1;
+}
+
 const Template *find_template(const Line *l)
 {
-    int i, j;
+    const Template *generic = NULL, *specific = NULL;
+    int i;
 
     for (i = 0; i < ntable; i++) {
         const Template *t = &table[i];
-        if (strcmp(t->name, l->op) != 0 || (int)strlen(t->kinds) != l->nops)
+
+        if (!matches(t, l))
             continue;
-        for (j = 0; j < l->nops; j++)
-            if (!kind_ok(t->kinds[j], &l->ops[j]))
-                break;
-        if (j == l->nops)
-            return t;
+        if (!t->targets[0])
+            generic = t;
+        else if (list_has(t->targets, cur_target))
+            specific = t;
     }
-    return NULL;
+    return specific ? specific : generic;
+}
+
+const Template *find_template_elsewhere(const Line *l, char *targets, size_t n)
+{
+    const Template *first = NULL;
+    char seen[256] = "";
+    int i;
+
+    if (n > 0)
+        targets[0] = '\0';
+    for (i = 0; i < ntable; i++) {
+        const Template *t = &table[i];
+        const char *p;
+
+        if (!matches(t, l) || !t->targets[0] || list_has(t->targets, cur_target))
+            continue;
+        if (!first)
+            first = t;
+        for (p = t->targets; *p; ) {
+            const char *e = strchr(p, ',');
+            char one[32];
+            size_t len = e ? (size_t)(e - p) : strlen(p);
+
+            if (len >= sizeof one)
+                len = sizeof one - 1;
+            memcpy(one, p, len);
+            one[len] = '\0';
+            if (!list_has(seen, one) && strlen(seen) + len + 2 < sizeof seen) {
+                if (seen[0])
+                    strcat(seen, ",");
+                strcat(seen, one);
+            }
+            if (!e)
+                break;
+            p = e + 1;
+        }
+    }
+    if (n > 0) {                        /* "mars,spim" -> "mars, spim" */
+        size_t used = 0;
+        const char *p;
+
+        for (p = seen; *p && used + 2 < n; p++) {
+            targets[used++] = *p;
+            if (*p == ',')
+                targets[used++] = ' ';
+        }
+        targets[used] = '\0';
+    }
+    return first;
 }
 
 int template_name_known(const char *name)
@@ -254,8 +407,13 @@ void template_kinds_of(const char *name, char *buf, size_t n)
         return;
     buf[0] = '\0';
     for (i = 0; i < ntable; i++) {
-        int w;
+        int w, j, dup = 0;
         if (strcmp(table[i].name, name) != 0)
+            continue;
+        for (j = 0; j < i; j++)         /* the same kinds for another target */
+            if (strcmp(table[j].name, name) == 0 && strcmp(table[j].kinds, table[i].kinds) == 0)
+                dup = 1;
+        if (dup)
             continue;
         w = snprintf(buf + used, n - used, "%s%s", used ? ", " : "",
                      kinds_text(table[i].kinds));
@@ -265,10 +423,140 @@ void template_kinds_of(const char *name, char *buf, size_t n)
     }
 }
 
+/* ---- targets ---------------------------------------------------------- */
+
+void templates_set_target(const char *target)
+{
+    snprintf(cur_target, sizeof cur_target, "%s", target && *target ? target : "mars");
+}
+
+const char *templates_target(void)
+{
+    return cur_target;
+}
+
+int valid_target_name(const char *name)
+{
+    size_t n = strlen(name), i;
+
+    if (n == 0 || n > 31)
+        return 0;
+    for (i = 0; i < n; i++)
+        if (!isalnum((unsigned char)name[i]) && name[i] != '_' && name[i] != '-')
+            return 0;
+    return 1;
+}
+
+int target_mentioned(const char *target)
+{
+    int i;
+
+    for (i = 0; i < ntable; i++)
+        if (list_has(table[i].targets, target))
+            return 1;
+    for (i = 0; i < nconsts; i++)
+        if (list_has(consts[i].targets, target))
+            return 1;
+    return 0;
+}
+
+/* ---- constants -------------------------------------------------------- */
+
+int const_name_ok(const char *name)
+{
+    size_t n = strlen(name), i;
+
+    if (n == 0 || n > 31 || !isupper((unsigned char)name[0]))
+        return 0;
+    for (i = 1; i < n; i++)
+        if (!isupper((unsigned char)name[i]) && !isdigit((unsigned char)name[i]) && name[i] != '_')
+            return 0;
+    return 1;
+}
+
+int add_const(const char *name, const char *value, const char *targets,
+              const char *file, int line)
+{
+    Const *c = NULL;
+    int i;
+
+    targets = targets ? targets : "";
+    for (i = 0; i < nconsts; i++) {
+        if (strcmp(consts[i].name, name) != 0 || strcmp(consts[i].targets, targets) != 0)
+            continue;
+        if (strcmp(consts[i].file, file) == 0) {
+            diag_error(file, line, 0, NULL,
+                       "constant '%s'%s%s is already defined at line %d of this file",
+                       name, targets[0] ? " for target " : "", targets, consts[i].line);
+            return -1;
+        }
+        diag_warning(file, line, 0, NULL, "constant '%s'%s%s replaces the one in %s",
+                     name, targets[0] ? " for target " : "", targets, consts[i].file);
+        c = &consts[i];
+        break;
+    }
+    if (!c) {
+        if (nconsts == consts_cap) {
+            int cap = consts_cap ? consts_cap * 2 : 16;
+            Const *grown = realloc(consts, (size_t)cap * sizeof *grown);
+
+            if (!grown) {
+                diag_error(file, line, 0, NULL, "out of memory");
+                return -1;
+            }
+            consts = grown;
+            consts_cap = cap;
+        }
+        c = &consts[nconsts++];
+    }
+    memset(c, 0, sizeof *c);
+    snprintf(c->name, sizeof c->name, "%s", name);
+    snprintf(c->value, sizeof c->value, "%s", value);
+    snprintf(c->targets, sizeof c->targets, "%s", targets);
+    snprintf(c->file, sizeof c->file, "%s", file);
+    c->line = line;
+    return 0;
+}
+
+void define_const(const char *name, const char *value)
+{
+    int i;
+
+    for (i = 0; i < ndefines; i++)
+        if (strcmp(defines[i].name, name) == 0)
+            break;
+    if (i == ndefines) {
+        if (ndefines == MAX_DEFS)
+            return;
+        ndefines++;
+    }
+    snprintf(defines[i].name, sizeof defines[i].name, "%s", name);
+    snprintf(defines[i].value, sizeof defines[i].value, "%s", value);
+}
+
+const char *const_value(const char *name)
+{
+    const char *generic = NULL, *specific = NULL;
+    int i;
+
+    for (i = 0; i < ndefines; i++)
+        if (strcmp(defines[i].name, name) == 0)
+            return defines[i].value;
+    for (i = 0; i < nconsts; i++) {
+        if (strcmp(consts[i].name, name) != 0)
+            continue;
+        if (!consts[i].targets[0])
+            generic = consts[i].value;
+        else if (list_has(consts[i].targets, cur_target))
+            specific = consts[i].value;
+    }
+    return specific ? specific : generic;
+}
+
 /* ---- reading .inst blocks --------------------------------------------- */
 
 typedef struct {
-    char name[16], kinds[5], helper[32];
+    char name[16], kinds[5], helper[32], targets[TPL_TARGETS_LEN];
     char body[TPL_MAX_LINES][TPL_LINE_LEN];
     int  nlines;
     int  line;
@@ -306,8 +594,103 @@ static char *next_word(char **cursor, const char *base, int *col)
     return start;
 }
 
-/* ".inst <name> <kinds> [helper=<name>]". `work` is the line without its
- * comment, at the same offsets as `raw`; `p` points at ".inst". */
+/* Check a target list like "linux,spim" and copy it to out. `col` is where
+ * the list starts. Returns 0, or -1 after printing an error. */
+static int check_target_list(const char *file, int line_no, int col, const char *raw,
+                             const char *list, char *out, size_t n)
+{
+    const char *p = list;
+
+    if (!*list) {
+        diag_error(file, line_no, col, raw, "'target=' needs a name, like target=linux");
+        return -1;
+    }
+    for (;;) {
+        const char *e = strchr(p, ',');
+        size_t len = e ? (size_t)(e - p) : strlen(p);
+        char one[32];
+
+        if (len >= sizeof one)
+            len = sizeof one - 1;
+        memcpy(one, p, len);
+        one[len] = '\0';
+        if (!valid_target_name(one)) {
+            diag_error(file, line_no, col + (int)(p - list), raw,
+                       "bad target name '%s' (letters, digits, '_' and '-')", one);
+            return -1;
+        }
+        if (!e)
+            break;
+        p = e + 1;
+    }
+    if (strlen(list) >= n) {
+        diag_error(file, line_no, col, raw, "too many targets (the list can be %d characters)",
+                   (int)n - 1);
+        return -1;
+    }
+    strcpy(out, list);
+    return 0;
+}
+
+/* ".const <NAME> <number> [target=<list>]". Like parse_header: `work` is
+ * the line without its comment, `p` points at ".const". */
+static int parse_const(const char *file, int line_no, const char *raw,
+                       char *work, char *p, Const *c)
+{
+    char *cursor = p + strlen(".const");
+    char *word;
+    int col = (int)(p - work) + 1;
+    long long v;
+
+    memset(c, 0, sizeof *c);
+    c->line = line_no;
+
+    word = next_word(&cursor, work, &col);
+    if (!word) {
+        diag_error(file, line_no, col, raw,
+                   "'.const' needs a name and a number, like '.const SYS_EXIT 10'");
+        return -1;
+    }
+    if (!const_name_ok(word)) {
+        diag_error(file, line_no, col, raw,
+                   "bad constant name '%s' (A-Z, 0-9 and '_', starting with a letter)", word);
+        return -1;
+    }
+    strcpy(c->name, word);
+
+    word = next_word(&cursor, work, &col);
+    if (!word) {
+        diag_error(file, line_no, col, raw,
+                   "'.const %s' needs a number, like '.const %s 10'", c->name, c->name);
+        return -1;
+    }
+    if (!is_number(word, &v) || strlen(word) >= sizeof c->value) {
+        diag_error(file, line_no, col, raw, "'%s' is not a number (or it is too long)", word);
+        return -1;
+    }
+    strcpy(c->value, word);
+
+    word = next_word(&cursor, work, &col);
+    if (word) {
+        if (strncmp(word, "target=", 7) != 0) {
+            diag_error(file, line_no, col, raw,
+                       "unexpected '%s' after the number (use target=<list>)", word);
+            return -1;
+        }
+        if (check_target_list(file, line_no, col + 7, raw, word + 7,
+                              c->targets, sizeof c->targets) < 0)
+            return -1;
+        word = next_word(&cursor, work, &col);
+        if (word) {
+            diag_error(file, line_no, col, raw, "unexpected '%s' after target=", word);
+            return -1;
+        }
+    }
+    return 0;
+}
+
+/* ".inst <name> <kinds> [helper=<name>] [target=<list>]". `work` is the line
+ * without its comment, at the same offsets as `raw`; `p` points at ".inst". */
 static int parse_header(const char *file, int line_no, const char *raw,
                         char *work, char *p, Pending *t)
 {
@@ -352,22 +735,31 @@ static int parse_header(const char *file, int line_no, const char *raw,
         strcpy(t->kinds, word);
     }
 
-    word = next_word(&cursor, work, &col);
-    if (word) {
-        const char *h = word + strlen("helper=");
-        if (strncmp(word, "helper=", 7) != 0) {
+    while ((word = next_word(&cursor, work, &col))) {
+        if (strncmp(word, "helper=", 7) == 0) {
+            const char *h = word + 7;
+
+            if (t->helper[0]) {
+                diag_error(file, line_no, col, raw, "'helper=' is given twice");
+                return -1;
+            }
+            if (!is_name(h) || strlen(h) >= sizeof t->helper) {
+                diag_error(file, line_no, col, raw, "bad helper name '%s'", h);
+                return -1;
+            }
+            strcpy(t->helper, h);
+        } else if (strncmp(word, "target=", 7) == 0) {
+            if (t->targets[0]) {
+                diag_error(file, line_no, col, raw, "'target=' is given twice");
+                return -1;
+            }
+            if (check_target_list(file, line_no, col + 7, raw, word + 7,
+                                  t->targets, sizeof t->targets) < 0)
+                return -1;
+        } else {
             diag_error(file, line_no, col, raw,
-                       "unexpected '%s' after the operand kinds", word);
-            return -1;
-        }
-        if (!is_name(h) || strlen(h) >= sizeof t->helper) {
-            diag_error(file, line_no, col, raw, "bad helper name '%s'", h);
-            return -1;
-        }
-        strcpy(t->helper, h);
-        word = next_word(&cursor, work, &col);
-        if (word) {
-            diag_error(file, line_no, col, raw, "unexpected '%s' after helper=", word);
+                       "unexpected '%s' after the operand kinds "
+                       "(use helper=<name> or target=<list>)", word);
             return -1;
         }
     }
@@ -400,12 +792,14 @@ static int add_body_line(const char *file, int line_no, const char *raw,
 }
 
 /* Read a .cmh file (is_program = 0) or a program (is_program = 1).
- * A library's blocks go straight into the table. A program's blocks and
- * .include lines are handed back, and other lines are skipped: pass 2
- * parses them and reports block mistakes. Returns the number of errors. */
+ * A library's blocks and .const lines go straight into the table. A
+ * program's blocks, .const lines and .include lines are handed back, and
+ * other lines are skipped: pass 2 parses them and reports block mistakes.
+ * Returns the number of errors. */
 static int scan_file(const char *path, int is_program,
                      Pending **blocks, int *nblocks,
-                     Include **incs, int *nincs)
+                     Include **incs, int *nincs,
+                     Const **cs, int *ncs)
 {
     FILE *f = fopen(path, "r");
     char raw[1024], work[1024];
@@ -435,7 +829,7 @@ static int scan_file(const char *path, int is_program,
                 if (cur->bad) {
                     /* already reported */
                 } else if (!is_program) {
-                    if (add_template(cur->name, cur->kinds, cur->helper,
+                    if (add_template(cur->name, cur->kinds, cur->helper, cur->targets,
                                      cur->body, cur->nlines, path, cur->line) < 0)
                         errors++;
                 } else {
@@ -487,6 +881,28 @@ static int scan_file(const char *path, int is_program,
             continue;
         }
 
+        if (starts_word(p, ".const")) {
+            Const c;
+
+            if (parse_const(path, line_no, raw, work, p, &c) < 0) {
+                errors++;
+            } else if (!is_program) {
+                if (add_const(c.name, c.value, c.targets, path, line_no) < 0)
+                    errors++;
+            } else {
+                Const *grown = realloc(*cs, (size_t)(*ncs + 1) * sizeof *grown);
+
+                if (!grown) {
+                    diag_error(path, line_no, 0, NULL, "out of memory");
+                    errors++;
+                    break;
+                }
+                *cs = grown;
+                (*cs)[(*ncs)++] = c;
+            }
+            continue;
+        }
+
         if (is_program) {
             if (starts_word(p, ".include")) {
                 char *q = trim(p + strlen(".include"));
@@ -512,7 +928,7 @@ static int scan_file(const char *path, int is_program,
         }
 
         diag_error(path, line_no, (int)(p - work) + 1, raw,
-                   "only .inst blocks and comments can be in a .cmh file");
+                   "only .inst blocks, .const lines and comments can be in a .cmh file");
         errors++;
     }
 
@@ -528,7 +944,7 @@ int load_template_file(const char *path)
 {
     if (already_loaded(path))
         return 0;
-    return scan_file(path, 0, NULL, NULL, NULL, NULL);
+    return scan_file(path, 0, NULL, NULL, NULL, NULL, NULL, NULL);
 }
 
 static int by_name(const void *a, const void *b)
@@ -609,7 +1025,8 @@ int collect_inline_templates(const char *src_path, const Options *o)
 {
     Pending *blocks = NULL;
     Include *incs = NULL;
-    int nblocks = 0, nincs = 0, errors, i;
+    Const *cs = NULL;
+    int nblocks = 0, nincs = 0, ncs = 0, errors, i;
     char prog_dir[PATH_MAX];
     const char *slash = strrchr(src_path, '/');
 
@@ -620,7 +1037,7 @@ int collect_inline_templates(const char *src_path, const Options *o)
     if (!prog_dir[0])
         strcpy(prog_dir, "/");
 
-    errors = scan_file(src_path, 1, &blocks, &nblocks, &incs, &nincs);
+    errors = scan_file(src_path, 1, &blocks, &nblocks, &incs, &nincs, &cs, &ncs);
 
     for (i = 0; i < nincs; i++) {
         char path[PATH_MAX];
@@ -646,12 +1063,17 @@ int collect_inline_templates(const char *src_path, const Options *o)
     for (i = 0; i < nblocks; i++) {
         if (blocks[i].bad)
             continue;
-        if (add_template(blocks[i].name, blocks[i].kinds, blocks[i].helper,
+        if (add_template(blocks[i].name, blocks[i].kinds, blocks[i].helper, blocks[i].targets,
                          blocks[i].body, blocks[i].nlines, src_path, blocks[i].line) < 0)
             errors++;
     }
 
+    for (i = 0; i < ncs; i++)           /* after the libraries: the program's wins */
+        if (add_const(cs[i].name, cs[i].value, cs[i].targets, src_path, cs[i].line) < 0)
+            errors++;
+
     free(blocks);
     free(incs);
+    free(cs);
     return errors;
 }
