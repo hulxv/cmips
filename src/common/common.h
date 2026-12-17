@@ -13,6 +13,8 @@ typedef struct {
     char suffix[64];    /* line after,  e.g. "addiu $s0, $s0, 4"    */
     int  cisc_bytes;
     int  col;           /* column in the source line, from 1        */
+    int  post_inc;
+    char post_reg[8];
 } Operand;
 
 typedef struct {

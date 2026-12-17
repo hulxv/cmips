@@ -206,6 +206,8 @@ static int classify_mem(const char *s, Operand *op, int line_no, int col)
             snprintf(op->text, sizeof op->text, "0(%s)", reg);
             snprintf(op->suffix, sizeof op->suffix, "addiu %s, %s, 4", reg, reg);
             op->cisc_bytes = 1;
+            op->post_inc = 1;
+            copy_to(op->post_reg, sizeof op->post_reg, reg);
         } else {
             snprintf(op->text, sizeof op->text, "%s(%s)", off, reg);
             op->cisc_bytes = 1 + off_bytes;
@@ -382,5 +384,16 @@ LineType parse_line(const char *raw, int line_no, Line *out)
     out->nops = np;
     for (i = 0; i < np; i++)
         classify_operand(parts[i], &out->ops[i], line_no, (int)(parts[i] - work) + 1);
+    for (i = 0; i < out->nops; i++) {
+        int j;
+        if (!out->ops[i].post_inc) continue;
+        for (j = i + 1; j < out->nops; j++) {
+            if (out->ops[j].post_inc && strcmp(out->ops[i].post_reg, out->ops[j].post_reg) == 0) {
+                error(line_no, out->ops[j].col,
+                      "register '%s' cannot be post-incremented more than once in an instruction",
+                      out->ops[j].post_reg);
+            }
+        }
+    }
     return LINE_CODE;
 }
