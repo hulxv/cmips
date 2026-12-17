@@ -1,4 +1,4 @@
-
+# mem_to_mem: tests memory-to-memory (MM) operations and a copy loop.
         .data
 a:      .word 0
 b:      .word 0
