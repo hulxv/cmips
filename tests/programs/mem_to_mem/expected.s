@@ -12,7 +12,7 @@ nl:     .asciiz "\n"
 
         .text
 main:
-        # mov MM: a <- b (64)
+        # mov MM: b = 64, a = b -> 64
         li      $t9, 64
         sw      $t9, b
         lw      $t9, b
