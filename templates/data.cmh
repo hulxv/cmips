@@ -177,3 +177,58 @@
     xor $t9, $t9, %1
     sw $t9, %0
 .end_inst
+
+
+
+.inst mov MM                  
+    lw    $t9, %1
+    sw    $t9, %0
+.end_inst
+
+.inst add MM                   
+    lw    $t9, %1
+    lw    $t8, %0
+    addu  $t8, $t8, $t9
+    sw    $t8, %0
+.end_inst
+
+.inst sub MM                 
+    lw    $t9, %1
+    lw    $t8, %0
+    subu  $t8, $t8, $t9
+    sw    $t8, %0
+.end_inst
+
+.inst and MM              
+    lw    $t9, %1
+    lw    $t8, %0
+    and   $t8, $t8, $t9
+    sw    $t8, %0
+.end_inst
+
+.inst or MM                 
+    lw    $t9, %1
+    lw    $t8, %0
+    or    $t8, $t8, $t9
+    sw    $t8, %0
+.end_inst
+
+.inst xor MM                  
+    lw    $t9, %1
+    lw    $t8, %0
+    xor   $t8, $t8, $t9
+    sw    $t8, %0
+.end_inst
+
+.inst cmp MM               
+    lw    $t9, %1
+    lw    $t8, %0
+    subu  $t8, $t8, $t9
+.end_inst
+
+.inst xchg MM                   
+    lw    $t9, %0
+    lw    $t8, %1
+    sw    $t9, %1
+    sw    $t8, %0
+.end_inst
