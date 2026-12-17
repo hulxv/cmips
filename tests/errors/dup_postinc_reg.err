@@ -1,0 +1,1 @@
+dup_postinc_reg.cm:1:12: error: register '$s1' cannot be post-incremented more than once in an instruction
