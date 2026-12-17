@@ -1,16 +1,3 @@
-# mem_to_mem: tests memory-to-memory (MM) operations and a copy loop.
-# Expected output:
-#   64
-#   40
-#   28
-#   -5
-#   200
-#   100
-#   8
-#   14
-#   6
-#   11
-#   33
 
         .data
 a:      .word 0
