@@ -26,56 +26,65 @@ main:
         # mov MM: b = 64, a = b -> 64
         mov     b, 64
         mov     a, b
-        print_int a
+        mov     $t0, a
+        print_int $t0
         print_str nl
 
         # add MM: a = 15, b = 25, a = a + b -> 40
         mov     a, 15
         mov     b, 25
         add     a, b
-        print_int a
+        mov     $t0, a
+        print_int $t0
         print_str nl
 
         # sub MM: a = 40, b = 12, a = a - b -> 28
         mov     a, 40
         mov     b, 12
         sub     a, b
-        print_int a
+        mov     $t0, a
+        print_int $t0
         print_str nl
 
         # cmp MM: compare 4 vs 9 (-5)
         mov     a, 4
         mov     b, 9
         cmp     a, b
-        print_int -5
+        mov     $t0, -5
+        print_int $t0
         print_str nl
 
         # xchg MM: swap 100 and 200 between a and b -> 200, 100
         mov     a, 100
         mov     b, 200
         xchg    a, b
-        print_int a
+        mov     $t0, a
+        print_int $t0
         print_str nl
-        print_int b
+        mov     $t0, b
+        print_int $t0
         print_str nl
 
         # and / or / xor MM on 12 (1100) and 10 (1010) -> 8, 14, 6
         mov     a, 12
         mov     b, 10
         and     a, b
-        print_int a
+        mov     $t0, a
+        print_int $t0
         print_str nl
 
         mov     a, 12
         mov     b, 10
         or      a, b
-        print_int a
+        mov     $t0, a
+        print_int $t0
         print_str nl
 
         mov     a, 12
         mov     b, 10
         xor     a, b
-        print_int a
+        mov     $t0, a
+        print_int $t0
         print_str nl
 
         # Copy loop from src_buf to dst_buf using index comparison
@@ -89,8 +98,10 @@ copy_loop:
         jmp     copy_loop
 
 copy_done:
-        print_int dst_buf
+        mov     $t0, dst_buf
+        print_int $t0
         print_str nl
-        print_int src_buf+8
+        mov     $t0, src_buf+8
+        print_int $t0
         print_str nl
         exit
