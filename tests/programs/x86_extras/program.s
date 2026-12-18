@@ -362,9 +362,15 @@ main:
     lb    $t0, 1($s0)
     li   $a1, 127
     bne  $t0, $a1, fail_byte
-    move $s7, $sp
-    li   $s0, 11
-    li   $s1, 22
+    move $a3, $sp            # $sp before the frames tests
+    li   $s0, 10
+    li   $s1, 11
+    li   $s2, 12
+    li   $s3, 13
+    li   $s4, 14
+    li   $s5, 15
+    li   $s6, 16
+    li   $s7, 17
     # pusha
     addiu $sp, $sp, -32
     sw    $s0, 0($sp)
@@ -377,6 +383,12 @@ main:
     sw    $s7, 28($sp)
     li   $s0, 0
     li   $s1, 0
+    li   $s2, 0
+    li   $s3, 0
+    li   $s4, 0
+    li   $s5, 0
+    li   $s6, 0
+    li   $s7, 0
     # popa
     lw    $s0, 0($sp)
     lw    $s1, 4($sp)
@@ -387,10 +399,22 @@ main:
     lw    $s6, 24($sp)
     lw    $s7, 28($sp)
     addiu $sp, $sp, 32
-    li   $a1, 11
+    li   $a1, 10
     bne  $s0, $a1, fail_frame
-    li   $a1, 22
+    li   $a1, 11
     bne  $s1, $a1, fail_frame
+    li   $a1, 12
+    bne  $s2, $a1, fail_frame
+    li   $a1, 13
+    bne  $s3, $a1, fail_frame
+    li   $a1, 14
+    bne  $s4, $a1, fail_frame
+    li   $a1, 15
+    bne  $s5, $a1, fail_frame
+    li   $a1, 16
+    bne  $s6, $a1, fail_frame
+    li   $a1, 17
+    bne  $s7, $a1, fail_frame
     li   $fp, 1234
     # push 20
     li    $t9, 20
@@ -407,7 +431,7 @@ main:
     bne  $v0, $a1, fail_frame
     li   $a1, 1234
     bne  $fp, $a1, fail_frame
-    bne  $sp, $s7, fail_frame
+    bne  $sp, $a3, fail_frame
     # ---- integration: enter/pusha + cmp + neg + cmovl + popa/leave, then test/shr/setnz/loop ----
     li   $s0, 777
     # push -9
@@ -445,7 +469,7 @@ pc_loop:
     bnez  $t3, pc_loop
     li   $a1, 5
     bne  $t1, $a1, fail_integ
-    bne  $sp, $s7, fail_integ
+    bne  $sp, $a3, fail_integ
     # print_str okmsg
     la    $a0, okmsg
     li    $v0, 4
@@ -463,12 +487,21 @@ func:
     # shl  $t0, 1
     sll   $t0, $t0, 1
     sw   $t0, -4($fp)
+    # call nothing
+    addiu $sp, $sp, -4
+    sw    $ra, 0($sp)
+    jal   nothing
+    lw    $ra, 0($sp)
+    addiu $sp, $sp, 4
     lw   $v0, -4($fp)
     addiu $v0, $v0, 1
     # leave
     move  $sp, $fp
     lw    $fp, 0($sp)
     addiu $sp, $sp, 4
+    # ret
+    jr    $ra
+nothing:
     # ret
     jr    $ra
 absmax:
