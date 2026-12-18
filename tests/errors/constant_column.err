@@ -1,0 +1,1 @@
+constant_column.cm:2:28: error: $t8 is reserved for ciscify; use another register

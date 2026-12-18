@@ -1,0 +1,2 @@
+        .text
+main:   mov     %SYS_EXIT, $t8

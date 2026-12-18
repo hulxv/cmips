@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "common/diag.h"
 #include "common/strutil.h"
 
 static const char *cur_file = "<input>";
@@ -18,7 +19,7 @@ static int n_errors = 0;
 static void error(int line_no, int col, const char *fmt, ...)
 {
     va_list ap;
-    fprintf(stderr, "%s:%d:%d: error: ", cur_file, line_no, col);
+    fprintf(stderr, "%s:%d:%d: error: ", cur_file, line_no, diag_column(cur_file, line_no, col));
     va_start(ap, fmt);
     vfprintf(stderr, fmt, ap);
     va_end(ap);

@@ -54,8 +54,12 @@ static void collect_templates(const char *path, const Options *o)
 /* Put the value of every %NAME (a constant) into a program line. Not done
  * inside "strings" or after '#', and not inside .inst blocks (their lines
  * are filled when the template is used). An unknown name is an error; it
- * becomes 0 so the parser does not report it a second time. */
-static void put_constants(const char *in, char *out, size_t n, const char *path, int line_no)
+ * becomes 0 so the parser does not report it a second time.
+ * map[k] gets the column in `in` of out[k] (every character of a value
+ * gets the column of its '%'), and map[strlen(out)] the end of `in`, so
+ * the error messages can show the columns of the line as written. */
+static void put_constants(const char *in, char *out, int *map, size_t n, const char *path,
+                          int line_no)
 {
     size_t k = 0;
     int in_str = 0;
@@ -63,16 +67,21 @@ static void put_constants(const char *in, char *out, size_t n, const char *path,
 
     for (p = in; *p && k < n - 1; p++) {
         if (in_str) {
+            map[k] = (int)(p - in) + 1;
             out[k++] = *p;
-            if (*p == '\\' && p[1] && k < n - 1)
+            if (*p == '\\' && p[1] && k < n - 1) {
+                map[k] = (int)(p - in) + 2;
                 out[k++] = *++p;
-            else if (*p == '"')
+            } else if (*p == '"') {
                 in_str = 0;
+            }
             continue;
         }
         if (*p == '#') {
-            while (*p && k < n - 1)
+            while (*p && k < n - 1) {
+                map[k] = (int)(p - in) + 1;
                 out[k++] = *p++;
+            }
             break;
         }
         if (*p == '%' && isupper((unsigned char)p[1])) {
@@ -91,22 +100,27 @@ static void put_constants(const char *in, char *out, size_t n, const char *path,
                 diag_error(path, line_no, (int)(p - in) + 1, in, "unknown constant '%s'", name);
                 v = "0";
             }
-            while (*v && k < n - 1)
+            while (*v && k < n - 1) {
+                map[k] = (int)(p - in) + 1;
                 out[k++] = *v++;
+            }
             p += m;
             continue;
         }
         if (*p == '"')
             in_str = 1;
+        map[k] = (int)(p - in) + 1;
         out[k++] = *p;
     }
     out[k] = '\0';
+    map[k] = (int)(p - in) + 1;
 }
 
 /* Pass 2. Codegen errors are counted by diag; returns the parser's. */
 static int expand_file(const char *path, FILE *in, const Options *o, FILE *out)
 {
     char raw[1024], subst[1024];
+    int map[1024];
     int line_no = 0, before, errors, in_block = 0;
     Line l;
 
@@ -118,8 +132,10 @@ static int expand_file(const char *path, FILE *in, const Options *o, FILE *out)
         const char *text = raw;
 
         line_no++;
+        diag_unmap();
         if (!in_block && strchr(raw, '%')) {
-            put_constants(raw, subst, sizeof subst, path, line_no);
+            put_constants(raw, subst, map, sizeof subst, path, line_no);
+            diag_map_line(path, line_no, raw, map, (int)strlen(subst));
             text = subst;
         }
         before = parse_errors();
@@ -135,6 +151,7 @@ static int expand_file(const char *path, FILE *in, const Options *o, FILE *out)
         if (t == LINE_CODE || t == LINE_DIRECTIVE)
             expand_line(&l, out);
     }
+    diag_unmap();
     errors = parse_end();
     append_helpers(out, o->rt_dir, o->target);
     return errors;

@@ -2,6 +2,7 @@
 
 #include <stdarg.h>
 #include <stdio.h>
+#include <string.h>
 
 static int n_errors = 0;
 static int werror = 0;
@@ -16,6 +17,39 @@ void diag_setup(int werror_flag, int no_warn_flag)
 int diag_errors(void)
 {
     return n_errors;
+}
+
+/* The line set by diag_map_line, if any. */
+static const char *map_file = NULL;
+static int map_line = 0;
+static const char *map_orig = NULL;
+static const int *map_cols = NULL;
+static int map_n = 0;
+
+void diag_map_line(const char *file, int line, const char *orig, const int *map, int n)
+{
+    map_file = file;
+    map_line = line;
+    map_orig = orig;
+    map_cols = map;
+    map_n = n;
+}
+
+void diag_unmap(void)
+{
+    map_file = NULL;
+}
+
+static int mapped(const char *file, int line)
+{
+    return map_file && file && line == map_line && strcmp(file, map_file) == 0;
+}
+
+int diag_column(const char *file, int line, int col)
+{
+    if (!mapped(file, line) || col <= 0)
+        return col;
+    return col - 1 <= map_n ? map_cols[col - 1] : map_cols[map_n] + (col - 1 - map_n);
 }
 
 /* Print the source line, then a ^ under `col`. Tabs before the column are
@@ -41,6 +75,11 @@ static void show_source(const char *src, int col)
 static void report(const char *kind, const char *file, int line, int col,
                    const char *src, const char *fmt, va_list ap)
 {
+    if (mapped(file, line)) {           /* show the line as it is in the file */
+        col = diag_column(file, line, col);
+        if (src)
+            src = map_orig;
+    }
     if (file) {
         fprintf(stderr, "%s:", file);
         if (line > 0) {
