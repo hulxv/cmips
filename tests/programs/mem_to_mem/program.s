@@ -3,8 +3,6 @@
         .data
 a:      .word 0
 b:      .word 0
-idx:    .word 0
-limit:  .word 3
 src_buf: .word 11, 22, 33
 dst_buf: .word 0, 0, 0
 nl:     .asciiz "\n"
@@ -40,7 +38,14 @@ main:
         move    $a0, $t0
         jal     print_int_nl
 
-        li      $a0, -5
+        li      $t0, 4
+        sw      $t0, a
+        li      $t1, 9
+        sw      $t1, b
+        li      $a0, 0
+        bge     $t0, $t1, cmp_done
+        li      $a0, 1
+cmp_done:
         jal     print_int_nl
 
         li      $t0, 100
@@ -77,25 +82,28 @@ main:
         move    $a0, $t0
         jal     print_int_nl
 
-        sw      $zero, idx
-        la      $t0, src_buf
-        la      $t1, dst_buf
-loop_start:
-        lw      $t2, idx
-        lw      $t3, limit
-        bge     $t2, $t3, loop_end
-        lw      $t4, 0($t0)
-        sw      $t4, 0($t1)
-        addiu   $t0, $t0, 4
-        addiu   $t1, $t1, 4
-        addiu   $t2, $t2, 1
-        sw      $t2, idx
-        j       loop_start
-
-loop_end:
+        la      $s0, src_buf
+        la      $s1, dst_buf
+        li      $t1, 3
+copy_loop:
+        lw      $t4, 0($s0)
+        sw      $t4, 0($s1)
+        addiu   $s0, $s0, 4
+        addiu   $s1, $s1, 4
+        addiu   $t1, $t1, -1
+        bnez    $t1, copy_loop
         lw      $a0, dst_buf
         jal     print_int_nl
-        lw      $a0, src_buf+8
+        lw      $a0, dst_buf+4
+        jal     print_int_nl
+        lw      $a0, dst_buf+8
+        jal     print_int_nl
+
+        li      $t1, 2
+        sll     $t1, $t1, 2
+        lw      $t4, a
+        sw      $t4, dst_buf($t1)
+        lw      $a0, dst_buf+8
         jal     print_int_nl
 
         li      $v0, 10

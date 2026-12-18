@@ -178,55 +178,53 @@
     sw $t9, %0
 .end_inst
 
-
-
-.inst mov MM                  
+.inst mov MM                    # %0 = %1
     lw    $t9, %1
     sw    $t9, %0
 .end_inst
 
-.inst add MM                   
+.inst add MM                    # %0 = %0 + %1
     lw    $t9, %1
     lw    $t8, %0
     addu  $t8, $t8, $t9
     sw    $t8, %0
 .end_inst
 
-.inst sub MM                 
+.inst sub MM                    # %0 = %0 - %1
     lw    $t9, %1
     lw    $t8, %0
     subu  $t8, $t8, $t9
     sw    $t8, %0
 .end_inst
 
-.inst and MM              
+.inst and MM                    # %0 = %0 & %1
     lw    $t9, %1
     lw    $t8, %0
     and   $t8, $t8, $t9
     sw    $t8, %0
 .end_inst
 
-.inst or MM                 
+.inst or MM                     # %0 = %0 | %1
     lw    $t9, %1
     lw    $t8, %0
     or    $t8, $t8, $t9
     sw    $t8, %0
 .end_inst
 
-.inst xor MM                  
+.inst xor MM                    # %0 = %0 ^ %1
     lw    $t9, %1
     lw    $t8, %0
     xor   $t8, $t8, $t9
     sw    $t8, %0
 .end_inst
 
-.inst cmp MM               
+.inst cmp MM                    # $t8 = %0 - %1
     lw    $t9, %1
     lw    $t8, %0
     subu  $t8, $t8, $t9
 .end_inst
 
-.inst xchg MM                   
+.inst xchg MM                   # swap two memory words
     lw    $t9, %0
     lw    $t8, %1
     sw    $t9, %1

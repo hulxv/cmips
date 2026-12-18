@@ -3,8 +3,6 @@
         .data
 a:      .word 0
 b:      .word 0
-idx:    .word 0
-limit:  .word 3
 src_buf: .word 11, 22, 33
 dst_buf: .word 0, 0, 0
 nl:     .asciiz "\n"
@@ -12,236 +10,261 @@ nl:     .asciiz "\n"
         .text
 main:
         # mov MM: b = 64, a = b -> 64
-# line 14: mov b, 64
+# line 12: mov b, 64
         li $t9, 64
         sw $t9, b
-# line 15: mov a, b
+# line 13: mov a, b
         lw    $t9, b
         sw    $t9, a
-# line 16: mov $t0, a
+# line 14: mov $t0, a
         lw $t0, a
-# line 17: print_int $t0
+# line 15: print_int $t0
         move  $a0, $t0
         li    $v0, 1
         syscall
-# line 18: print_str nl
+# line 16: print_str nl
         la    $a0, nl
         li    $v0, 4
         syscall
 
         # add MM: a = 15, b = 25, a = a + b -> 40
-# line 21: mov a, 15
+# line 19: mov a, 15
         li $t9, 15
         sw $t9, a
-# line 22: mov b, 25
+# line 20: mov b, 25
         li $t9, 25
         sw $t9, b
-# line 23: add a, b
+# line 21: add a, b
         lw    $t9, b
         lw    $t8, a
         addu  $t8, $t8, $t9
         sw    $t8, a
-# line 24: mov $t0, a
+# line 22: mov $t0, a
         lw $t0, a
-# line 25: print_int $t0
+# line 23: print_int $t0
         move  $a0, $t0
         li    $v0, 1
         syscall
-# line 26: print_str nl
+# line 24: print_str nl
         la    $a0, nl
         li    $v0, 4
         syscall
 
         # sub MM: a = 40, b = 12, a = a - b -> 28
-# line 29: mov a, 40
+# line 27: mov a, 40
         li $t9, 40
         sw $t9, a
-# line 30: mov b, 12
+# line 28: mov b, 12
         li $t9, 12
         sw $t9, b
-# line 31: sub a, b
+# line 29: sub a, b
         lw    $t9, b
         lw    $t8, a
         subu  $t8, $t8, $t9
         sw    $t8, a
-# line 32: mov $t0, a
+# line 30: mov $t0, a
         lw $t0, a
-# line 33: print_int $t0
+# line 31: print_int $t0
         move  $a0, $t0
         li    $v0, 1
         syscall
-# line 34: print_str nl
+# line 32: print_str nl
         la    $a0, nl
         li    $v0, 4
         syscall
 
-        # cmp MM: compare 4 vs 9 (-5)
-# line 37: mov a, 4
+        # cmp MM: 4 < 9, so jge is not taken -> 1
+# line 35: mov a, 4
         li $t9, 4
         sw $t9, a
-# line 38: mov b, 9
+# line 36: mov b, 9
         li $t9, 9
         sw $t9, b
-# line 39: cmp a, b
+# line 37: mov $t0, 0
+        li $t0, 0
+# line 38: cmp a, b
         lw    $t9, b
         lw    $t8, a
         subu  $t8, $t8, $t9
-# line 40: mov $t0, -5
-        li $t0, -5
-# line 41: print_int $t0
+# line 39: jge cmp_done
+        bgez $t8, cmp_done
+# line 40: mov $t0, 1
+        li $t0, 1
+cmp_done:
+# line 42: print_int $t0
         move  $a0, $t0
         li    $v0, 1
         syscall
-# line 42: print_str nl
+# line 43: print_str nl
         la    $a0, nl
         li    $v0, 4
         syscall
 
         # xchg MM: swap 100 and 200 between a and b -> 200, 100
-# line 45: mov a, 100
+# line 46: mov a, 100
         li $t9, 100
         sw $t9, a
-# line 46: mov b, 200
+# line 47: mov b, 200
         li $t9, 200
         sw $t9, b
-# line 47: xchg a, b
+# line 48: xchg a, b
         lw    $t9, a
         lw    $t8, b
         sw    $t9, b
         sw    $t8, a
-# line 48: mov $t0, a
+# line 49: mov $t0, a
         lw $t0, a
-# line 49: print_int $t0
+# line 50: print_int $t0
         move  $a0, $t0
         li    $v0, 1
         syscall
-# line 50: print_str nl
+# line 51: print_str nl
         la    $a0, nl
         li    $v0, 4
         syscall
-# line 51: mov $t0, b
+# line 52: mov $t0, b
         lw $t0, b
-# line 52: print_int $t0
+# line 53: print_int $t0
         move  $a0, $t0
         li    $v0, 1
         syscall
-# line 53: print_str nl
+# line 54: print_str nl
         la    $a0, nl
         li    $v0, 4
         syscall
 
         # and / or / xor MM on 12 (1100) and 10 (1010) -> 8, 14, 6
-# line 56: mov a, 12
+# line 57: mov a, 12
         li $t9, 12
         sw $t9, a
-# line 57: mov b, 10
+# line 58: mov b, 10
         li $t9, 10
         sw $t9, b
-# line 58: and a, b
+# line 59: and a, b
         lw    $t9, b
         lw    $t8, a
         and   $t8, $t8, $t9
         sw    $t8, a
-# line 59: mov $t0, a
+# line 60: mov $t0, a
         lw $t0, a
-# line 60: print_int $t0
+# line 61: print_int $t0
         move  $a0, $t0
         li    $v0, 1
         syscall
-# line 61: print_str nl
+# line 62: print_str nl
         la    $a0, nl
         li    $v0, 4
         syscall
 
-# line 63: mov a, 12
+# line 64: mov a, 12
         li $t9, 12
         sw $t9, a
-# line 64: mov b, 10
+# line 65: mov b, 10
         li $t9, 10
         sw $t9, b
-# line 65: or a, b
+# line 66: or a, b
         lw    $t9, b
         lw    $t8, a
         or    $t8, $t8, $t9
         sw    $t8, a
-# line 66: mov $t0, a
+# line 67: mov $t0, a
         lw $t0, a
-# line 67: print_int $t0
+# line 68: print_int $t0
         move  $a0, $t0
         li    $v0, 1
         syscall
-# line 68: print_str nl
+# line 69: print_str nl
         la    $a0, nl
         li    $v0, 4
         syscall
 
-# line 70: mov a, 12
+# line 71: mov a, 12
         li $t9, 12
         sw $t9, a
-# line 71: mov b, 10
+# line 72: mov b, 10
         li $t9, 10
         sw $t9, b
-# line 72: xor a, b
+# line 73: xor a, b
         lw    $t9, b
         lw    $t8, a
         xor   $t8, $t8, $t9
         sw    $t8, a
-# line 73: mov $t0, a
+# line 74: mov $t0, a
         lw $t0, a
-# line 74: print_int $t0
+# line 75: print_int $t0
         move  $a0, $t0
         li    $v0, 1
         syscall
-# line 75: print_str nl
+# line 76: print_str nl
         la    $a0, nl
         li    $v0, 4
         syscall
 
-        # Copy loop from src_buf to dst_buf using index comparison
-# line 78: mov idx, 0
-        li $t9, 0
-        sw $t9, idx
+        # Copy loop, PDP-11 style: one line copies a word and moves
+        # both pointers -> 11, 22, 33
+# line 80: lea $s0, src_buf
+        la $s0, src_buf
+# line 81: lea $s1, dst_buf
+        la $s1, dst_buf
+# line 82: mov $t1, 3
+        li $t1, 3
 copy_loop:
-# line 80: cmp idx, limit
-        lw    $t9, limit
-        lw    $t8, idx
-        subu  $t8, $t8, $t9
-# line 81: jge copy_done
-        bgez $t8, copy_done
-# line 82: mov a, src_buf
-        lw    $t9, src_buf
-        sw    $t9, a
-# line 83: mov dst_buf, a
-        lw    $t9, a
-        sw    $t9, dst_buf
-# line 84: add idx, 1
-        lw $t9, idx
-        addiu $t9, $t9, 1
-        sw $t9, idx
-# line 85: jmp copy_loop
-        j copy_loop
-
-copy_done:
-# line 88: mov $t0, dst_buf
+# line 84: mov ($s1)+, ($s0)+
+        lw    $t9, 0($s0)
+        sw    $t9, 0($s1)
+        addiu $s1, $s1, 4
+        addiu $s0, $s0, 4
+# line 85: loop $t1, copy_loop
+        addiu $t1, $t1, -1
+        bnez  $t1, copy_loop
+# line 86: mov $t0, dst_buf
         lw $t0, dst_buf
-# line 89: print_int $t0
+# line 87: print_int $t0
         move  $a0, $t0
         li    $v0, 1
         syscall
-# line 90: print_str nl
+# line 88: print_str nl
         la    $a0, nl
         li    $v0, 4
         syscall
-# line 91: mov $t0, src_buf+8
-        lw $t0, src_buf+8
-# line 92: print_int $t0
+# line 89: mov $t0, dst_buf+4
+        lw $t0, dst_buf+4
+# line 90: print_int $t0
         move  $a0, $t0
         li    $v0, 1
         syscall
-# line 93: print_str nl
+# line 91: print_str nl
         la    $a0, nl
         li    $v0, 4
         syscall
-# line 94: exit
+# line 92: mov $t0, dst_buf+8
+        lw $t0, dst_buf+8
+# line 93: print_int $t0
+        move  $a0, $t0
+        li    $v0, 1
+        syscall
+# line 94: print_str nl
+        la    $a0, nl
+        li    $v0, 4
+        syscall
+
+        # mov MM with a scaled index: dst_buf[2] = a (6 from xor) -> 6
+# line 97: mov $t1, 2
+        li $t1, 2
+# line 98: mov dst_buf($t1*4), a
+        sll $t8, $t1, 2
+        lw    $t9, a
+        sw    $t9, dst_buf($t8)
+# line 99: mov $t0, dst_buf+8
+        lw $t0, dst_buf+8
+# line 100: print_int $t0
+        move  $a0, $t0
+        li    $v0, 1
+        syscall
+# line 101: print_str nl
+        la    $a0, nl
+        li    $v0, 4
+        syscall
+# line 102: exit
         li    $v0, 10
         syscall
