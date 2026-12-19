@@ -6,7 +6,7 @@ window.DECK = [
 "number": 1,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Ask the room: this was a midterm question, who remembers their answer? The usual answer: CISC has fewer, more powerful instructions, RISC has many simple ones. We did not want to stop at the definition, so we built a tool that writes the same program both ways and counts the size and the instructions run. The next slide shows the difference on one line."
+"note": "Ask: this was a midterm question, who remembers the answer? Usual answer: CISC has few powerful instructions, RISC many simple ones. We built a tool to measure the difference."
 },
 {
 "img": "slides/p-002.png",
@@ -14,7 +14,7 @@ window.DECK = [
 "number": 2,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "CISC = fewer, more powerful instructions. RISC = many simple ones. Same job: 1 line vs 3."
+"note": "Same job: 1 line in CISC, 3 in MIPS."
 },
 {
 "img": "slides/p-003.png",
@@ -22,7 +22,7 @@ window.DECK = [
 "number": 2,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "CISC = fewer, more powerful instructions. RISC = many simple ones. Same job: 1 line vs 3."
+"note": "Same job: 1 line in CISC, 3 in MIPS."
 },
 {
 "img": "slides/p-004.png",
@@ -30,7 +30,7 @@ window.DECK = [
 "number": 2,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "CISC = fewer, more powerful instructions. RISC = many simple ones. Same job: 1 line vs 3."
+"note": "Same job: 1 line in CISC, 3 in MIPS."
 },
 {
 "img": "slides/p-005.png",
@@ -38,7 +38,7 @@ window.DECK = [
 "number": 2,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "CISC = fewer, more powerful instructions. RISC = many simple ones. Same job: 1 line vs 3."
+"note": "Same job: 1 line in CISC, 3 in MIPS."
 },
 {
 "img": "slides/p-006.png",
@@ -46,7 +46,7 @@ window.DECK = [
 "number": 2,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "CISC = fewer, more powerful instructions. RISC = many simple ones. Same job: 1 line vs 3."
+"note": "Same job: 1 line in CISC, 3 in MIPS."
 },
 {
 "img": "slides/p-007.png",
@@ -54,7 +54,7 @@ window.DECK = [
 "number": 3,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Click by click: one x86 instruction goes into the decoder, comes out as three simple micro-ops (the same three steps as the last slide), and only those run. Then our row: cmips does the same split, but in software, so you can read its output."
+"note": "x86 splits each instruction into simple micro-ops inside the chip. cmips does the same split, in software."
 },
 {
 "img": "slides/p-008.png",
@@ -62,7 +62,7 @@ window.DECK = [
 "number": 3,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Click by click: one x86 instruction goes into the decoder, comes out as three simple micro-ops (the same three steps as the last slide), and only those run. Then our row: cmips does the same split, but in software, so you can read its output."
+"note": "x86 splits each instruction into simple micro-ops inside the chip. cmips does the same split, in software."
 },
 {
 "img": "slides/p-009.png",
@@ -70,7 +70,7 @@ window.DECK = [
 "number": 3,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Click by click: one x86 instruction goes into the decoder, comes out as three simple micro-ops (the same three steps as the last slide), and only those run. Then our row: cmips does the same split, but in software, so you can read its output."
+"note": "x86 splits each instruction into simple micro-ops inside the chip. cmips does the same split, in software."
 },
 {
 "img": "slides/p-010.png",
@@ -78,7 +78,7 @@ window.DECK = [
 "number": 3,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Click by click: one x86 instruction goes into the decoder, comes out as three simple micro-ops (the same three steps as the last slide), and only those run. Then our row: cmips does the same split, but in software, so you can read its output."
+"note": "x86 splits each instruction into simple micro-ops inside the chip. cmips does the same split, in software."
 },
 {
 "img": "slides/p-011.png",
@@ -86,7 +86,7 @@ window.DECK = [
 "number": 3,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Click by click: one x86 instruction goes into the decoder, comes out as three simple micro-ops (the same three steps as the last slide), and only those run. Then our row: cmips does the same split, but in software, so you can read its output."
+"note": "x86 splits each instruction into simple micro-ops inside the chip. cmips does the same split, in software."
 },
 {
 "img": "slides/p-012.png",
@@ -94,7 +94,7 @@ window.DECK = [
 "number": 3,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Click by click: one x86 instruction goes into the decoder, comes out as three simple micro-ops (the same three steps as the last slide), and only those run. Then our row: cmips does the same split, but in software, so you can read its output."
+"note": "x86 splits each instruction into simple micro-ops inside the chip. cmips does the same split, in software."
 },
 {
 "img": "slides/p-013.png",
@@ -102,7 +102,7 @@ window.DECK = [
 "number": 4,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Start from MIPS everyone knows, then change one thing at a time: first the dotted box shows what is about to go, then the next click replaces it (red goes away, orange is what we write instead). The array index: cmips does the sll. add straight into memory, no lw/sw. print is not built in, so we define it ourselves with .inst, right in the program: name print, one memory operand (M), %0 is that operand. Then move it into io.cmh and .include it, so other programs can use it. End: 9 lines for 14, and cmips writes exactly the 14 instructions we wrote by hand. (cmp, exit and the other instructions come later.) $t8, $t9, $at are kept for the tool; using them is an error. Next: how cmips does it."
+"note": "One change per click: the dotted box shows what goes, the next click shows what replaces it. End: 9 lines instead of 14, and cmips writes the same 14 instructions. Next: how cmips does it."
 },
 {
 "img": "slides/p-014.png",
@@ -110,7 +110,7 @@ window.DECK = [
 "number": 4,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Start from MIPS everyone knows, then change one thing at a time: first the dotted box shows what is about to go, then the next click replaces it (red goes away, orange is what we write instead). The array index: cmips does the sll. add straight into memory, no lw/sw. print is not built in, so we define it ourselves with .inst, right in the program: name print, one memory operand (M), %0 is that operand. Then move it into io.cmh and .include it, so other programs can use it. End: 9 lines for 14, and cmips writes exactly the 14 instructions we wrote by hand. (cmp, exit and the other instructions come later.) $t8, $t9, $at are kept for the tool; using them is an error. Next: how cmips does it."
+"note": "One change per click: the dotted box shows what goes, the next click shows what replaces it. End: 9 lines instead of 14, and cmips writes the same 14 instructions. Next: how cmips does it."
 },
 {
 "img": "slides/p-015.png",
@@ -118,7 +118,7 @@ window.DECK = [
 "number": 4,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Start from MIPS everyone knows, then change one thing at a time: first the dotted box shows what is about to go, then the next click replaces it (red goes away, orange is what we write instead). The array index: cmips does the sll. add straight into memory, no lw/sw. print is not built in, so we define it ourselves with .inst, right in the program: name print, one memory operand (M), %0 is that operand. Then move it into io.cmh and .include it, so other programs can use it. End: 9 lines for 14, and cmips writes exactly the 14 instructions we wrote by hand. (cmp, exit and the other instructions come later.) $t8, $t9, $at are kept for the tool; using them is an error. Next: how cmips does it."
+"note": "One change per click: the dotted box shows what goes, the next click shows what replaces it. End: 9 lines instead of 14, and cmips writes the same 14 instructions. Next: how cmips does it."
 },
 {
 "img": "slides/p-016.png",
@@ -126,7 +126,7 @@ window.DECK = [
 "number": 4,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Start from MIPS everyone knows, then change one thing at a time: first the dotted box shows what is about to go, then the next click replaces it (red goes away, orange is what we write instead). The array index: cmips does the sll. add straight into memory, no lw/sw. print is not built in, so we define it ourselves with .inst, right in the program: name print, one memory operand (M), %0 is that operand. Then move it into io.cmh and .include it, so other programs can use it. End: 9 lines for 14, and cmips writes exactly the 14 instructions we wrote by hand. (cmp, exit and the other instructions come later.) $t8, $t9, $at are kept for the tool; using them is an error. Next: how cmips does it."
+"note": "One change per click: the dotted box shows what goes, the next click shows what replaces it. End: 9 lines instead of 14, and cmips writes the same 14 instructions. Next: how cmips does it."
 },
 {
 "img": "slides/p-017.png",
@@ -134,7 +134,7 @@ window.DECK = [
 "number": 4,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Start from MIPS everyone knows, then change one thing at a time: first the dotted box shows what is about to go, then the next click replaces it (red goes away, orange is what we write instead). The array index: cmips does the sll. add straight into memory, no lw/sw. print is not built in, so we define it ourselves with .inst, right in the program: name print, one memory operand (M), %0 is that operand. Then move it into io.cmh and .include it, so other programs can use it. End: 9 lines for 14, and cmips writes exactly the 14 instructions we wrote by hand. (cmp, exit and the other instructions come later.) $t8, $t9, $at are kept for the tool; using them is an error. Next: how cmips does it."
+"note": "One change per click: the dotted box shows what goes, the next click shows what replaces it. End: 9 lines instead of 14, and cmips writes the same 14 instructions. Next: how cmips does it."
 },
 {
 "img": "slides/p-018.png",
@@ -142,7 +142,7 @@ window.DECK = [
 "number": 4,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Start from MIPS everyone knows, then change one thing at a time: first the dotted box shows what is about to go, then the next click replaces it (red goes away, orange is what we write instead). The array index: cmips does the sll. add straight into memory, no lw/sw. print is not built in, so we define it ourselves with .inst, right in the program: name print, one memory operand (M), %0 is that operand. Then move it into io.cmh and .include it, so other programs can use it. End: 9 lines for 14, and cmips writes exactly the 14 instructions we wrote by hand. (cmp, exit and the other instructions come later.) $t8, $t9, $at are kept for the tool; using them is an error. Next: how cmips does it."
+"note": "One change per click: the dotted box shows what goes, the next click shows what replaces it. End: 9 lines instead of 14, and cmips writes the same 14 instructions. Next: how cmips does it."
 },
 {
 "img": "slides/p-019.png",
@@ -150,7 +150,7 @@ window.DECK = [
 "number": 4,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Start from MIPS everyone knows, then change one thing at a time: first the dotted box shows what is about to go, then the next click replaces it (red goes away, orange is what we write instead). The array index: cmips does the sll. add straight into memory, no lw/sw. print is not built in, so we define it ourselves with .inst, right in the program: name print, one memory operand (M), %0 is that operand. Then move it into io.cmh and .include it, so other programs can use it. End: 9 lines for 14, and cmips writes exactly the 14 instructions we wrote by hand. (cmp, exit and the other instructions come later.) $t8, $t9, $at are kept for the tool; using them is an error. Next: how cmips does it."
+"note": "One change per click: the dotted box shows what goes, the next click shows what replaces it. End: 9 lines instead of 14, and cmips writes the same 14 instructions. Next: how cmips does it."
 },
 {
 "img": "slides/p-020.png",
@@ -158,7 +158,7 @@ window.DECK = [
 "number": 4,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Start from MIPS everyone knows, then change one thing at a time: first the dotted box shows what is about to go, then the next click replaces it (red goes away, orange is what we write instead). The array index: cmips does the sll. add straight into memory, no lw/sw. print is not built in, so we define it ourselves with .inst, right in the program: name print, one memory operand (M), %0 is that operand. Then move it into io.cmh and .include it, so other programs can use it. End: 9 lines for 14, and cmips writes exactly the 14 instructions we wrote by hand. (cmp, exit and the other instructions come later.) $t8, $t9, $at are kept for the tool; using them is an error. Next: how cmips does it."
+"note": "One change per click: the dotted box shows what goes, the next click shows what replaces it. End: 9 lines instead of 14, and cmips writes the same 14 instructions. Next: how cmips does it."
 },
 {
 "img": "slides/p-021.png",
@@ -166,7 +166,7 @@ window.DECK = [
 "number": 4,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Start from MIPS everyone knows, then change one thing at a time: first the dotted box shows what is about to go, then the next click replaces it (red goes away, orange is what we write instead). The array index: cmips does the sll. add straight into memory, no lw/sw. print is not built in, so we define it ourselves with .inst, right in the program: name print, one memory operand (M), %0 is that operand. Then move it into io.cmh and .include it, so other programs can use it. End: 9 lines for 14, and cmips writes exactly the 14 instructions we wrote by hand. (cmp, exit and the other instructions come later.) $t8, $t9, $at are kept for the tool; using them is an error. Next: how cmips does it."
+"note": "One change per click: the dotted box shows what goes, the next click shows what replaces it. End: 9 lines instead of 14, and cmips writes the same 14 instructions. Next: how cmips does it."
 },
 {
 "img": "slides/p-022.png",
@@ -174,7 +174,7 @@ window.DECK = [
 "number": 4,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Start from MIPS everyone knows, then change one thing at a time: first the dotted box shows what is about to go, then the next click replaces it (red goes away, orange is what we write instead). The array index: cmips does the sll. add straight into memory, no lw/sw. print is not built in, so we define it ourselves with .inst, right in the program: name print, one memory operand (M), %0 is that operand. Then move it into io.cmh and .include it, so other programs can use it. End: 9 lines for 14, and cmips writes exactly the 14 instructions we wrote by hand. (cmp, exit and the other instructions come later.) $t8, $t9, $at are kept for the tool; using them is an error. Next: how cmips does it."
+"note": "One change per click: the dotted box shows what goes, the next click shows what replaces it. End: 9 lines instead of 14, and cmips writes the same 14 instructions. Next: how cmips does it."
 },
 {
 "img": "slides/p-023.png",
@@ -182,7 +182,7 @@ window.DECK = [
 "number": 5,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Click by click: the program we write; Unfold turns it into plain MIPS; it reads every template first (the library, .include files, .inst in the program), so a program can use an instruction it defines further down; Optimize cleans the result (only with -O1, Noran&#x27;s part); the assembler (MARS or GNU as) turns it into machine code, and the dashed box is cmips. Then inside Unfold, for each line: read the operands to get their kinds, find the template with that name and those kinds, fill in the operands, write the MIPS under a &quot;# line N&quot; comment. The next slides: the templates, then the memory forms."
+"note": "Unfold turns each line into MIPS from a template, Optimize (-O1) cleans it up, the assembler runs it. Inside Unfold: read the kinds, pick the template, fill it, write it."
 },
 {
 "img": "slides/p-024.png",
@@ -190,7 +190,7 @@ window.DECK = [
 "number": 5,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Click by click: the program we write; Unfold turns it into plain MIPS; it reads every template first (the library, .include files, .inst in the program), so a program can use an instruction it defines further down; Optimize cleans the result (only with -O1, Noran&#x27;s part); the assembler (MARS or GNU as) turns it into machine code, and the dashed box is cmips. Then inside Unfold, for each line: read the operands to get their kinds, find the template with that name and those kinds, fill in the operands, write the MIPS under a &quot;# line N&quot; comment. The next slides: the templates, then the memory forms."
+"note": "Unfold turns each line into MIPS from a template, Optimize (-O1) cleans it up, the assembler runs it. Inside Unfold: read the kinds, pick the template, fill it, write it."
 },
 {
 "img": "slides/p-025.png",
@@ -198,7 +198,7 @@ window.DECK = [
 "number": 5,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Click by click: the program we write; Unfold turns it into plain MIPS; it reads every template first (the library, .include files, .inst in the program), so a program can use an instruction it defines further down; Optimize cleans the result (only with -O1, Noran&#x27;s part); the assembler (MARS or GNU as) turns it into machine code, and the dashed box is cmips. Then inside Unfold, for each line: read the operands to get their kinds, find the template with that name and those kinds, fill in the operands, write the MIPS under a &quot;# line N&quot; comment. The next slides: the templates, then the memory forms."
+"note": "Unfold turns each line into MIPS from a template, Optimize (-O1) cleans it up, the assembler runs it. Inside Unfold: read the kinds, pick the template, fill it, write it."
 },
 {
 "img": "slides/p-026.png",
@@ -206,7 +206,7 @@ window.DECK = [
 "number": 5,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Click by click: the program we write; Unfold turns it into plain MIPS; it reads every template first (the library, .include files, .inst in the program), so a program can use an instruction it defines further down; Optimize cleans the result (only with -O1, Noran&#x27;s part); the assembler (MARS or GNU as) turns it into machine code, and the dashed box is cmips. Then inside Unfold, for each line: read the operands to get their kinds, find the template with that name and those kinds, fill in the operands, write the MIPS under a &quot;# line N&quot; comment. The next slides: the templates, then the memory forms."
+"note": "Unfold turns each line into MIPS from a template, Optimize (-O1) cleans it up, the assembler runs it. Inside Unfold: read the kinds, pick the template, fill it, write it."
 },
 {
 "img": "slides/p-027.png",
@@ -214,7 +214,7 @@ window.DECK = [
 "number": 5,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Click by click: the program we write; Unfold turns it into plain MIPS; it reads every template first (the library, .include files, .inst in the program), so a program can use an instruction it defines further down; Optimize cleans the result (only with -O1, Noran&#x27;s part); the assembler (MARS or GNU as) turns it into machine code, and the dashed box is cmips. Then inside Unfold, for each line: read the operands to get their kinds, find the template with that name and those kinds, fill in the operands, write the MIPS under a &quot;# line N&quot; comment. The next slides: the templates, then the memory forms."
+"note": "Unfold turns each line into MIPS from a template, Optimize (-O1) cleans it up, the assembler runs it. Inside Unfold: read the kinds, pick the template, fill it, write it."
 },
 {
 "img": "slides/p-028.png",
@@ -222,7 +222,7 @@ window.DECK = [
 "number": 5,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Click by click: the program we write; Unfold turns it into plain MIPS; it reads every template first (the library, .include files, .inst in the program), so a program can use an instruction it defines further down; Optimize cleans the result (only with -O1, Noran&#x27;s part); the assembler (MARS or GNU as) turns it into machine code, and the dashed box is cmips. Then inside Unfold, for each line: read the operands to get their kinds, find the template with that name and those kinds, fill in the operands, write the MIPS under a &quot;# line N&quot; comment. The next slides: the templates, then the memory forms."
+"note": "Unfold turns each line into MIPS from a template, Optimize (-O1) cleans it up, the assembler runs it. Inside Unfold: read the kinds, pick the template, fill it, write it."
 },
 {
 "img": "slides/p-029.png",
@@ -230,7 +230,7 @@ window.DECK = [
 "number": 5,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Click by click: the program we write; Unfold turns it into plain MIPS; it reads every template first (the library, .include files, .inst in the program), so a program can use an instruction it defines further down; Optimize cleans the result (only with -O1, Noran&#x27;s part); the assembler (MARS or GNU as) turns it into machine code, and the dashed box is cmips. Then inside Unfold, for each line: read the operands to get their kinds, find the template with that name and those kinds, fill in the operands, write the MIPS under a &quot;# line N&quot; comment. The next slides: the templates, then the memory forms."
+"note": "Unfold turns each line into MIPS from a template, Optimize (-O1) cleans it up, the assembler runs it. Inside Unfold: read the kinds, pick the template, fill it, write it."
 },
 {
 "img": "slides/p-030.png",
@@ -238,7 +238,7 @@ window.DECK = [
 "number": 6,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "New instructions need no change to the C code. Click 3: cmips needs no table of names to find the kinds: a $ is a register, a number is an immediate, parentheses or a plain name is memory, a plain name can also be a label (L, the target of a jump: jmp done), $f is a float register."
+"note": "New instructions need no C code. The kinds come from the text: $ is a register, a number is an immediate, a name or () is memory, $f is a float."
 },
 {
 "img": "slides/p-031.png",
@@ -246,7 +246,7 @@ window.DECK = [
 "number": 6,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "New instructions need no change to the C code. Click 3: cmips needs no table of names to find the kinds: a $ is a register, a number is an immediate, parentheses or a plain name is memory, a plain name can also be a label (L, the target of a jump: jmp done), $f is a float register."
+"note": "New instructions need no C code. The kinds come from the text: $ is a register, a number is an immediate, a name or () is memory, $f is a float."
 },
 {
 "img": "slides/p-032.png",
@@ -254,7 +254,7 @@ window.DECK = [
 "number": 6,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "New instructions need no change to the C code. Click 3: cmips needs no table of names to find the kinds: a $ is a register, a number is an immediate, parentheses or a plain name is memory, a plain name can also be a label (L, the target of a jump: jmp done), $f is a float register."
+"note": "New instructions need no C code. The kinds come from the text: $ is a register, a number is an immediate, a name or () is memory, $f is a float."
 },
 {
 "img": "slides/p-033.png",
@@ -262,7 +262,7 @@ window.DECK = [
 "number": 6,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "New instructions need no change to the C code. Click 3: cmips needs no table of names to find the kinds: a $ is a register, a number is an immediate, parentheses or a plain name is memory, a plain name can also be a label (L, the target of a jump: jmp done), $f is a float register."
+"note": "New instructions need no C code. The kinds come from the text: $ is a register, a number is an immediate, a name or () is memory, $f is a float."
 },
 {
 "img": "slides/p-034.png",
@@ -270,7 +270,7 @@ window.DECK = [
 "number": 7,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "These are the two forms that do not exist in MIPS. Click 1-2: the scaled index. cmips computes the address in $t8 before the template (scale 1 is a move, 2/4/8 a shift), and the template just gets arr($t8). Click 3-4: post-increment, like walking an array with a pointer: the template gets 0($s0), cmips adds the addiu after it. So one template, like add RM, works with every memory form. Click 5: the catch. cmp puts its result in $t8, which would overwrite the address, so cmips refuses (real message). Scale 3 is also an error: &quot;scale must be 1, 2, 4 or 8&quot;."
+"note": "Two forms MIPS does not have. Scaled index: cmips computes the address in $t8 first. Post-increment: cmips adds the addiu after. Last click: cmp also uses $t8, so cmips refuses."
 },
 {
 "img": "slides/p-035.png",
@@ -278,7 +278,7 @@ window.DECK = [
 "number": 7,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "These are the two forms that do not exist in MIPS. Click 1-2: the scaled index. cmips computes the address in $t8 before the template (scale 1 is a move, 2/4/8 a shift), and the template just gets arr($t8). Click 3-4: post-increment, like walking an array with a pointer: the template gets 0($s0), cmips adds the addiu after it. So one template, like add RM, works with every memory form. Click 5: the catch. cmp puts its result in $t8, which would overwrite the address, so cmips refuses (real message). Scale 3 is also an error: &quot;scale must be 1, 2, 4 or 8&quot;."
+"note": "Two forms MIPS does not have. Scaled index: cmips computes the address in $t8 first. Post-increment: cmips adds the addiu after. Last click: cmp also uses $t8, so cmips refuses."
 },
 {
 "img": "slides/p-036.png",
@@ -286,7 +286,7 @@ window.DECK = [
 "number": 7,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "These are the two forms that do not exist in MIPS. Click 1-2: the scaled index. cmips computes the address in $t8 before the template (scale 1 is a move, 2/4/8 a shift), and the template just gets arr($t8). Click 3-4: post-increment, like walking an array with a pointer: the template gets 0($s0), cmips adds the addiu after it. So one template, like add RM, works with every memory form. Click 5: the catch. cmp puts its result in $t8, which would overwrite the address, so cmips refuses (real message). Scale 3 is also an error: &quot;scale must be 1, 2, 4 or 8&quot;."
+"note": "Two forms MIPS does not have. Scaled index: cmips computes the address in $t8 first. Post-increment: cmips adds the addiu after. Last click: cmp also uses $t8, so cmips refuses."
 },
 {
 "img": "slides/p-037.png",
@@ -294,7 +294,7 @@ window.DECK = [
 "number": 7,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "These are the two forms that do not exist in MIPS. Click 1-2: the scaled index. cmips computes the address in $t8 before the template (scale 1 is a move, 2/4/8 a shift), and the template just gets arr($t8). Click 3-4: post-increment, like walking an array with a pointer: the template gets 0($s0), cmips adds the addiu after it. So one template, like add RM, works with every memory form. Click 5: the catch. cmp puts its result in $t8, which would overwrite the address, so cmips refuses (real message). Scale 3 is also an error: &quot;scale must be 1, 2, 4 or 8&quot;."
+"note": "Two forms MIPS does not have. Scaled index: cmips computes the address in $t8 first. Post-increment: cmips adds the addiu after. Last click: cmp also uses $t8, so cmips refuses."
 },
 {
 "img": "slides/p-038.png",
@@ -302,7 +302,7 @@ window.DECK = [
 "number": 7,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "These are the two forms that do not exist in MIPS. Click 1-2: the scaled index. cmips computes the address in $t8 before the template (scale 1 is a move, 2/4/8 a shift), and the template just gets arr($t8). Click 3-4: post-increment, like walking an array with a pointer: the template gets 0($s0), cmips adds the addiu after it. So one template, like add RM, works with every memory form. Click 5: the catch. cmp puts its result in $t8, which would overwrite the address, so cmips refuses (real message). Scale 3 is also an error: &quot;scale must be 1, 2, 4 or 8&quot;."
+"note": "Two forms MIPS does not have. Scaled index: cmips computes the address in $t8 first. Post-increment: cmips adds the addiu after. Last click: cmp also uses $t8, so cmips refuses."
 },
 {
 "img": "slides/p-039.png",
@@ -310,7 +310,7 @@ window.DECK = [
 "number": 8,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Same program, two systems: MARS, and real Linux on MIPS (QEMU runs the Linux kernel&#x27;s system calls). Click 1: a constant with a value per target; no target= is the default. Click 2: a template uses it as %SYS_EXIT. Click 3: a template only for Linux; one that names the target wins, and on Linux exit also sets the exit status in $a0. Clicks 4 and 5: the same line on each machine; the rest of the program is the same MIPS. Click 6: print_int calls a helper on Linux (rt/linux/print_int.s) that divides by 10 and writes the digits. Same idea as x86: the program stays, the layer underneath changes. If asked: cmips -D SYS_EXIT=n sets a constant; GNU as has no subi, so sub M, I also gets a Linux template. Built by Muhammad Khiry. Handoff: &quot;...so the output is correct, but it&#x27;s full of waste. Noran will show where it comes from.&quot;"
+"note": "One program, MARS or Linux. A template or constant can say target=linux, and the right one is picked. Handoff: &quot;...the output is correct, but full of waste. Noran will show where it comes from.&quot;"
 },
 {
 "img": "slides/p-040.png",
@@ -318,7 +318,7 @@ window.DECK = [
 "number": 8,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Same program, two systems: MARS, and real Linux on MIPS (QEMU runs the Linux kernel&#x27;s system calls). Click 1: a constant with a value per target; no target= is the default. Click 2: a template uses it as %SYS_EXIT. Click 3: a template only for Linux; one that names the target wins, and on Linux exit also sets the exit status in $a0. Clicks 4 and 5: the same line on each machine; the rest of the program is the same MIPS. Click 6: print_int calls a helper on Linux (rt/linux/print_int.s) that divides by 10 and writes the digits. Same idea as x86: the program stays, the layer underneath changes. If asked: cmips -D SYS_EXIT=n sets a constant; GNU as has no subi, so sub M, I also gets a Linux template. Built by Muhammad Khiry. Handoff: &quot;...so the output is correct, but it&#x27;s full of waste. Noran will show where it comes from.&quot;"
+"note": "One program, MARS or Linux. A template or constant can say target=linux, and the right one is picked. Handoff: &quot;...the output is correct, but full of waste. Noran will show where it comes from.&quot;"
 },
 {
 "img": "slides/p-041.png",
@@ -326,7 +326,7 @@ window.DECK = [
 "number": 8,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Same program, two systems: MARS, and real Linux on MIPS (QEMU runs the Linux kernel&#x27;s system calls). Click 1: a constant with a value per target; no target= is the default. Click 2: a template uses it as %SYS_EXIT. Click 3: a template only for Linux; one that names the target wins, and on Linux exit also sets the exit status in $a0. Clicks 4 and 5: the same line on each machine; the rest of the program is the same MIPS. Click 6: print_int calls a helper on Linux (rt/linux/print_int.s) that divides by 10 and writes the digits. Same idea as x86: the program stays, the layer underneath changes. If asked: cmips -D SYS_EXIT=n sets a constant; GNU as has no subi, so sub M, I also gets a Linux template. Built by Muhammad Khiry. Handoff: &quot;...so the output is correct, but it&#x27;s full of waste. Noran will show where it comes from.&quot;"
+"note": "One program, MARS or Linux. A template or constant can say target=linux, and the right one is picked. Handoff: &quot;...the output is correct, but full of waste. Noran will show where it comes from.&quot;"
 },
 {
 "img": "slides/p-042.png",
@@ -334,7 +334,7 @@ window.DECK = [
 "number": 8,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Same program, two systems: MARS, and real Linux on MIPS (QEMU runs the Linux kernel&#x27;s system calls). Click 1: a constant with a value per target; no target= is the default. Click 2: a template uses it as %SYS_EXIT. Click 3: a template only for Linux; one that names the target wins, and on Linux exit also sets the exit status in $a0. Clicks 4 and 5: the same line on each machine; the rest of the program is the same MIPS. Click 6: print_int calls a helper on Linux (rt/linux/print_int.s) that divides by 10 and writes the digits. Same idea as x86: the program stays, the layer underneath changes. If asked: cmips -D SYS_EXIT=n sets a constant; GNU as has no subi, so sub M, I also gets a Linux template. Built by Muhammad Khiry. Handoff: &quot;...so the output is correct, but it&#x27;s full of waste. Noran will show where it comes from.&quot;"
+"note": "One program, MARS or Linux. A template or constant can say target=linux, and the right one is picked. Handoff: &quot;...the output is correct, but full of waste. Noran will show where it comes from.&quot;"
 },
 {
 "img": "slides/p-043.png",
@@ -342,7 +342,7 @@ window.DECK = [
 "number": 8,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Same program, two systems: MARS, and real Linux on MIPS (QEMU runs the Linux kernel&#x27;s system calls). Click 1: a constant with a value per target; no target= is the default. Click 2: a template uses it as %SYS_EXIT. Click 3: a template only for Linux; one that names the target wins, and on Linux exit also sets the exit status in $a0. Clicks 4 and 5: the same line on each machine; the rest of the program is the same MIPS. Click 6: print_int calls a helper on Linux (rt/linux/print_int.s) that divides by 10 and writes the digits. Same idea as x86: the program stays, the layer underneath changes. If asked: cmips -D SYS_EXIT=n sets a constant; GNU as has no subi, so sub M, I also gets a Linux template. Built by Muhammad Khiry. Handoff: &quot;...so the output is correct, but it&#x27;s full of waste. Noran will show where it comes from.&quot;"
+"note": "One program, MARS or Linux. A template or constant can say target=linux, and the right one is picked. Handoff: &quot;...the output is correct, but full of waste. Noran will show where it comes from.&quot;"
 },
 {
 "img": "slides/p-044.png",
@@ -350,7 +350,7 @@ window.DECK = [
 "number": 8,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Same program, two systems: MARS, and real Linux on MIPS (QEMU runs the Linux kernel&#x27;s system calls). Click 1: a constant with a value per target; no target= is the default. Click 2: a template uses it as %SYS_EXIT. Click 3: a template only for Linux; one that names the target wins, and on Linux exit also sets the exit status in $a0. Clicks 4 and 5: the same line on each machine; the rest of the program is the same MIPS. Click 6: print_int calls a helper on Linux (rt/linux/print_int.s) that divides by 10 and writes the digits. Same idea as x86: the program stays, the layer underneath changes. If asked: cmips -D SYS_EXIT=n sets a constant; GNU as has no subi, so sub M, I also gets a Linux template. Built by Muhammad Khiry. Handoff: &quot;...so the output is correct, but it&#x27;s full of waste. Noran will show where it comes from.&quot;"
+"note": "One program, MARS or Linux. A template or constant can say target=linux, and the right one is picked. Handoff: &quot;...the output is correct, but full of waste. Noran will show where it comes from.&quot;"
 },
 {
 "img": "slides/p-045.png",
@@ -358,7 +358,7 @@ window.DECK = [
 "number": 9,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "Click by click: the mov becomes a store; the add starts with a load of the same address (highlighted); the value is still in $t3, so the load is waste; replace it with a move. This is why every compiler has a cleanup pass after a simple code generator: a peephole optimizer (Davidson and Fraser, 1980)."
+"note": "mov stores $t3, then add loads it right back. The value is still in $t3, so the load becomes a move."
 },
 {
 "img": "slides/p-046.png",
@@ -366,7 +366,7 @@ window.DECK = [
 "number": 9,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "Click by click: the mov becomes a store; the add starts with a load of the same address (highlighted); the value is still in $t3, so the load is waste; replace it with a move. This is why every compiler has a cleanup pass after a simple code generator: a peephole optimizer (Davidson and Fraser, 1980)."
+"note": "mov stores $t3, then add loads it right back. The value is still in $t3, so the load becomes a move."
 },
 {
 "img": "slides/p-047.png",
@@ -374,7 +374,7 @@ window.DECK = [
 "number": 9,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "Click by click: the mov becomes a store; the add starts with a load of the same address (highlighted); the value is still in $t3, so the load is waste; replace it with a move. This is why every compiler has a cleanup pass after a simple code generator: a peephole optimizer (Davidson and Fraser, 1980)."
+"note": "mov stores $t3, then add loads it right back. The value is still in $t3, so the load becomes a move."
 },
 {
 "img": "slides/p-048.png",
@@ -382,7 +382,7 @@ window.DECK = [
 "number": 9,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "Click by click: the mov becomes a store; the add starts with a load of the same address (highlighted); the value is still in $t3, so the load is waste; replace it with a move. This is why every compiler has a cleanup pass after a simple code generator: a peephole optimizer (Davidson and Fraser, 1980)."
+"note": "mov stores $t3, then add loads it right back. The value is still in $t3, so the load becomes a move."
 },
 {
 "img": "slides/p-049.png",
@@ -390,7 +390,7 @@ window.DECK = [
 "number": 9,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "Click by click: the mov becomes a store; the add starts with a load of the same address (highlighted); the value is still in $t3, so the load is waste; replace it with a move. This is why every compiler has a cleanup pass after a simple code generator: a peephole optimizer (Davidson and Fraser, 1980)."
+"note": "mov stores $t3, then add loads it right back. The value is still in $t3, so the load becomes a move."
 },
 {
 "img": "slides/p-050.png",
@@ -398,7 +398,7 @@ window.DECK = [
 "number": 9,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "Click by click: the mov becomes a store; the add starts with a load of the same address (highlighted); the value is still in $t3, so the load is waste; replace it with a move. This is why every compiler has a cleanup pass after a simple code generator: a peephole optimizer (Davidson and Fraser, 1980)."
+"note": "mov stores $t3, then add loads it right back. The value is still in $t3, so the load becomes a move."
 },
 {
 "img": "slides/p-051.png",
@@ -406,7 +406,7 @@ window.DECK = [
 "number": 10,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "The optimizer reads the MIPS lines and splits them into basic blocks: code that runs top to bottom, with no jump into or out of the middle. Inside a block it can trust what it learned earlier. It applies every rule; one change often makes another possible, so it repeats until nothing changes, then writes the file. A second run changes nothing."
+"note": "Split the code into blocks (no jumps in the middle), apply the rules, repeat until nothing changes."
 },
 {
 "img": "slides/p-052.png",
@@ -414,7 +414,7 @@ window.DECK = [
 "number": 10,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "The optimizer reads the MIPS lines and splits them into basic blocks: code that runs top to bottom, with no jump into or out of the middle. Inside a block it can trust what it learned earlier. It applies every rule; one change often makes another possible, so it repeats until nothing changes, then writes the file. A second run changes nothing."
+"note": "Split the code into blocks (no jumps in the middle), apply the rules, repeat until nothing changes."
 },
 {
 "img": "slides/p-053.png",
@@ -422,7 +422,7 @@ window.DECK = [
 "number": 10,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "The optimizer reads the MIPS lines and splits them into basic blocks: code that runs top to bottom, with no jump into or out of the middle. Inside a block it can trust what it learned earlier. It applies every rule; one change often makes another possible, so it repeats until nothing changes, then writes the file. A second run changes nothing."
+"note": "Split the code into blocks (no jumps in the middle), apply the rules, repeat until nothing changes."
 },
 {
 "img": "slides/p-054.png",
@@ -430,7 +430,7 @@ window.DECK = [
 "number": 10,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "The optimizer reads the MIPS lines and splits them into basic blocks: code that runs top to bottom, with no jump into or out of the middle. Inside a block it can trust what it learned earlier. It applies every rule; one change often makes another possible, so it repeats until nothing changes, then writes the file. A second run changes nothing."
+"note": "Split the code into blocks (no jumps in the middle), apply the rules, repeat until nothing changes."
 },
 {
 "img": "slides/p-055.png",
@@ -438,7 +438,7 @@ window.DECK = [
 "number": 10,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "The optimizer reads the MIPS lines and splits them into basic blocks: code that runs top to bottom, with no jump into or out of the middle. Inside a block it can trust what it learned earlier. It applies every rule; one change often makes another possible, so it repeats until nothing changes, then writes the file. A second run changes nothing."
+"note": "Split the code into blocks (no jumps in the middle), apply the rules, repeat until nothing changes."
 },
 {
 "img": "slides/p-056.png",
@@ -446,7 +446,7 @@ window.DECK = [
 "number": 11,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "One click per line. The table maps a memory address to the register known to hold its value. A safe store adds a mapping. A load uses an existing mapping for forwarding, or creates a new mapping if the value is not already known. Writing to a register invalidates mappings that depend on it. A call, return, syscall, or unsafe memory store clears the entire table because previous memory assumptions may no longer be valid. Next: &quot;...that&#x27;s one rule. Here are the others, and the loop that runs them.&quot;"
+"note": "The table remembers which register holds each address. A load of a known address becomes a move. Calls, syscalls and pointer stores clear the table."
 },
 {
 "img": "slides/p-057.png",
@@ -454,7 +454,7 @@ window.DECK = [
 "number": 11,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "One click per line. The table maps a memory address to the register known to hold its value. A safe store adds a mapping. A load uses an existing mapping for forwarding, or creates a new mapping if the value is not already known. Writing to a register invalidates mappings that depend on it. A call, return, syscall, or unsafe memory store clears the entire table because previous memory assumptions may no longer be valid. Next: &quot;...that&#x27;s one rule. Here are the others, and the loop that runs them.&quot;"
+"note": "The table remembers which register holds each address. A load of a known address becomes a move. Calls, syscalls and pointer stores clear the table."
 },
 {
 "img": "slides/p-058.png",
@@ -462,7 +462,7 @@ window.DECK = [
 "number": 11,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "One click per line. The table maps a memory address to the register known to hold its value. A safe store adds a mapping. A load uses an existing mapping for forwarding, or creates a new mapping if the value is not already known. Writing to a register invalidates mappings that depend on it. A call, return, syscall, or unsafe memory store clears the entire table because previous memory assumptions may no longer be valid. Next: &quot;...that&#x27;s one rule. Here are the others, and the loop that runs them.&quot;"
+"note": "The table remembers which register holds each address. A load of a known address becomes a move. Calls, syscalls and pointer stores clear the table."
 },
 {
 "img": "slides/p-059.png",
@@ -470,7 +470,7 @@ window.DECK = [
 "number": 11,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "One click per line. The table maps a memory address to the register known to hold its value. A safe store adds a mapping. A load uses an existing mapping for forwarding, or creates a new mapping if the value is not already known. Writing to a register invalidates mappings that depend on it. A call, return, syscall, or unsafe memory store clears the entire table because previous memory assumptions may no longer be valid. Next: &quot;...that&#x27;s one rule. Here are the others, and the loop that runs them.&quot;"
+"note": "The table remembers which register holds each address. A load of a known address becomes a move. Calls, syscalls and pointer stores clear the table."
 },
 {
 "img": "slides/p-060.png",
@@ -478,7 +478,7 @@ window.DECK = [
 "number": 11,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "One click per line. The table maps a memory address to the register known to hold its value. A safe store adds a mapping. A load uses an existing mapping for forwarding, or creates a new mapping if the value is not already known. Writing to a register invalidates mappings that depend on it. A call, return, syscall, or unsafe memory store clears the entire table because previous memory assumptions may no longer be valid. Next: &quot;...that&#x27;s one rule. Here are the others, and the loop that runs them.&quot;"
+"note": "The table remembers which register holds each address. A load of a known address becomes a move. Calls, syscalls and pointer stores clear the table."
 },
 {
 "img": "slides/p-061.png",
@@ -486,7 +486,7 @@ window.DECK = [
 "number": 11,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "One click per line. The table maps a memory address to the register known to hold its value. A safe store adds a mapping. A load uses an existing mapping for forwarding, or creates a new mapping if the value is not already known. Writing to a register invalidates mappings that depend on it. A call, return, syscall, or unsafe memory store clears the entire table because previous memory assumptions may no longer be valid. Next: &quot;...that&#x27;s one rule. Here are the others, and the loop that runs them.&quot;"
+"note": "The table remembers which register holds each address. A load of a known address becomes a move. Calls, syscalls and pointer stores clear the table."
 },
 {
 "img": "slides/p-062.png",
@@ -494,7 +494,7 @@ window.DECK = [
 "number": 12,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "Four groups, one click each: memory, stack, arithmetic, jumps. Each rule has a switch: -fno-&lt;rule&gt;. The first three cut memory traffic; the rest are small clean-ups. Running the optimizer twice must change nothing."
+"note": "Four groups, one click each. Each rule can be turned off with -fno-&lt;rule&gt;. Running it twice changes nothing."
 },
 {
 "img": "slides/p-063.png",
@@ -502,7 +502,7 @@ window.DECK = [
 "number": 12,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "Four groups, one click each: memory, stack, arithmetic, jumps. Each rule has a switch: -fno-&lt;rule&gt;. The first three cut memory traffic; the rest are small clean-ups. Running the optimizer twice must change nothing."
+"note": "Four groups, one click each. Each rule can be turned off with -fno-&lt;rule&gt;. Running it twice changes nothing."
 },
 {
 "img": "slides/p-064.png",
@@ -510,7 +510,7 @@ window.DECK = [
 "number": 12,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "Four groups, one click each: memory, stack, arithmetic, jumps. Each rule has a switch: -fno-&lt;rule&gt;. The first three cut memory traffic; the rest are small clean-ups. Running the optimizer twice must change nothing."
+"note": "Four groups, one click each. Each rule can be turned off with -fno-&lt;rule&gt;. Running it twice changes nothing."
 },
 {
 "img": "slides/p-065.png",
@@ -518,7 +518,7 @@ window.DECK = [
 "number": 12,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "Four groups, one click each: memory, stack, arithmetic, jumps. Each rule has a switch: -fno-&lt;rule&gt;. The first three cut memory traffic; the rest are small clean-ups. Running the optimizer twice must change nothing."
+"note": "Four groups, one click each. Each rule can be turned off with -fno-&lt;rule&gt;. Running it twice changes nothing."
 },
 {
 "img": "slides/p-066.png",
@@ -526,7 +526,7 @@ window.DECK = [
 "number": 12,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "Four groups, one click each: memory, stack, arithmetic, jumps. Each rule has a switch: -fno-&lt;rule&gt;. The first three cut memory traffic; the rest are small clean-ups. Running the optimizer twice must change nothing."
+"note": "Four groups, one click each. Each rule can be turned off with -fno-&lt;rule&gt;. Running it twice changes nothing."
 },
 {
 "img": "slides/p-067.png",
@@ -534,7 +534,7 @@ window.DECK = [
 "number": 13,
 "backup": false,
 "speaker": "Noran Salm",
-"note": "All numbers from tests/programs/opt_heavy, measured in MARS. fold wins because the prime loop steps by 2 (inc, inc), and that loop runs 1001 times. reload saves 1 and dead-scratch 0 here: dead-scratch needs copy propagation to fire on normal code. A second -O1 run changes nothing. Handoff: &quot;...that&#x27;s the machinery. Mohamed will show the instructions it runs on.&quot;"
+"note": "Numbers from opt_heavy in MARS. fold wins because the hot loop steps by 2. Handoff: &quot;...that&#x27;s the machinery. Mohamed will show the instructions it runs on.&quot;"
 },
 {
 "img": "slides/p-068.png",
@@ -542,7 +542,7 @@ window.DECK = [
 "number": 14,
 "backup": false,
 "speaker": "Mohamed Ramadan",
-"note": "Counts are for the simplest operand forms; a label operand in lw/sw costs 2 real instructions in MARS. Counts checked against the templates in PRs #14, #16, #22, #23. Next: two groups up close, compare and jump, then floating point next to integer."
+"note": "Most lines become 1 to 3 MIPS instructions. Next: compare and jump, then floats."
 },
 {
 "img": "slides/p-069.png",
@@ -550,7 +550,7 @@ window.DECK = [
 "number": 15,
 "backup": false,
 "speaker": "Mohamed Ramadan",
-"note": "One click per step: the two lines; cmp becomes one subu into $t8; jl becomes one branch on $t8; a worked example; the full jump table. $t8 is reserved for the tool, so user code can&#x27;t break it by accident. Next: &quot;...floats work the same way, with their own registers.&quot;"
+"note": "cmp puts a - b in $t8, and the jump tests $t8, like x86 flags. Next: floats work the same way."
 },
 {
 "img": "slides/p-070.png",
@@ -558,7 +558,7 @@ window.DECK = [
 "number": 15,
 "backup": false,
 "speaker": "Mohamed Ramadan",
-"note": "One click per step: the two lines; cmp becomes one subu into $t8; jl becomes one branch on $t8; a worked example; the full jump table. $t8 is reserved for the tool, so user code can&#x27;t break it by accident. Next: &quot;...floats work the same way, with their own registers.&quot;"
+"note": "cmp puts a - b in $t8, and the jump tests $t8, like x86 flags. Next: floats work the same way."
 },
 {
 "img": "slides/p-071.png",
@@ -566,7 +566,7 @@ window.DECK = [
 "number": 15,
 "backup": false,
 "speaker": "Mohamed Ramadan",
-"note": "One click per step: the two lines; cmp becomes one subu into $t8; jl becomes one branch on $t8; a worked example; the full jump table. $t8 is reserved for the tool, so user code can&#x27;t break it by accident. Next: &quot;...floats work the same way, with their own registers.&quot;"
+"note": "cmp puts a - b in $t8, and the jump tests $t8, like x86 flags. Next: floats work the same way."
 },
 {
 "img": "slides/p-072.png",
@@ -574,7 +574,7 @@ window.DECK = [
 "number": 15,
 "backup": false,
 "speaker": "Mohamed Ramadan",
-"note": "One click per step: the two lines; cmp becomes one subu into $t8; jl becomes one branch on $t8; a worked example; the full jump table. $t8 is reserved for the tool, so user code can&#x27;t break it by accident. Next: &quot;...floats work the same way, with their own registers.&quot;"
+"note": "cmp puts a - b in $t8, and the jump tests $t8, like x86 flags. Next: floats work the same way."
 },
 {
 "img": "slides/p-073.png",
@@ -582,7 +582,7 @@ window.DECK = [
 "number": 15,
 "backup": false,
 "speaker": "Mohamed Ramadan",
-"note": "One click per step: the two lines; cmp becomes one subu into $t8; jl becomes one branch on $t8; a worked example; the full jump table. $t8 is reserved for the tool, so user code can&#x27;t break it by accident. Next: &quot;...floats work the same way, with their own registers.&quot;"
+"note": "cmp puts a - b in $t8, and the jump tests $t8, like x86 flags. Next: floats work the same way."
 },
 {
 "img": "slides/p-074.png",
@@ -590,7 +590,7 @@ window.DECK = [
 "number": 15,
 "backup": false,
 "speaker": "Mohamed Ramadan",
-"note": "One click per step: the two lines; cmp becomes one subu into $t8; jl becomes one branch on $t8; a worked example; the full jump table. $t8 is reserved for the tool, so user code can&#x27;t break it by accident. Next: &quot;...floats work the same way, with their own registers.&quot;"
+"note": "cmp puts a - b in $t8, and the jump tests $t8, like x86 flags. Next: floats work the same way."
 },
 {
 "img": "slides/p-075.png",
@@ -598,7 +598,7 @@ window.DECK = [
 "number": 16,
 "backup": false,
 "speaker": "Mohamed Ramadan",
-"note": "One row per click. Floats have their own 32 registers in coprocessor 1, and their own scratch register $f30 (like $t9 for integers). Adding from memory looks the same: one load, one add. Compare is the interesting row: for integers we had to invent a flag ($t8), but the FPU already has one: c.lt.s sets it and bc1t reads it, exactly like x86 cmp and jl. A float constant costs 3 instructions because MIPS has no immediate floats. And sin has no instruction at all, so it calls a helper. Next slide: how that helper computes sin."
+"note": "One row per click. Floats look like integers. Compare: the FPU already has a real flag (c.lt.s, bc1t). sin has no instruction, so it calls a helper. Next: how that helper works."
 },
 {
 "img": "slides/p-076.png",
@@ -606,7 +606,7 @@ window.DECK = [
 "number": 16,
 "backup": false,
 "speaker": "Mohamed Ramadan",
-"note": "One row per click. Floats have their own 32 registers in coprocessor 1, and their own scratch register $f30 (like $t9 for integers). Adding from memory looks the same: one load, one add. Compare is the interesting row: for integers we had to invent a flag ($t8), but the FPU already has one: c.lt.s sets it and bc1t reads it, exactly like x86 cmp and jl. A float constant costs 3 instructions because MIPS has no immediate floats. And sin has no instruction at all, so it calls a helper. Next slide: how that helper computes sin."
+"note": "One row per click. Floats look like integers. Compare: the FPU already has a real flag (c.lt.s, bc1t). sin has no instruction, so it calls a helper. Next: how that helper works."
 },
 {
 "img": "slides/p-077.png",
@@ -614,7 +614,7 @@ window.DECK = [
 "number": 16,
 "backup": false,
 "speaker": "Mohamed Ramadan",
-"note": "One row per click. Floats have their own 32 registers in coprocessor 1, and their own scratch register $f30 (like $t9 for integers). Adding from memory looks the same: one load, one add. Compare is the interesting row: for integers we had to invent a flag ($t8), but the FPU already has one: c.lt.s sets it and bc1t reads it, exactly like x86 cmp and jl. A float constant costs 3 instructions because MIPS has no immediate floats. And sin has no instruction at all, so it calls a helper. Next slide: how that helper computes sin."
+"note": "One row per click. Floats look like integers. Compare: the FPU already has a real flag (c.lt.s, bc1t). sin has no instruction, so it calls a helper. Next: how that helper works."
 },
 {
 "img": "slides/p-078.png",
@@ -622,7 +622,7 @@ window.DECK = [
 "number": 16,
 "backup": false,
 "speaker": "Mohamed Ramadan",
-"note": "One row per click. Floats have their own 32 registers in coprocessor 1, and their own scratch register $f30 (like $t9 for integers). Adding from memory looks the same: one load, one add. Compare is the interesting row: for integers we had to invent a flag ($t8), but the FPU already has one: c.lt.s sets it and bc1t reads it, exactly like x86 cmp and jl. A float constant costs 3 instructions because MIPS has no immediate floats. And sin has no instruction at all, so it calls a helper. Next slide: how that helper computes sin."
+"note": "One row per click. Floats look like integers. Compare: the FPU already has a real flag (c.lt.s, bc1t). sin has no instruction, so it calls a helper. Next: how that helper works."
 },
 {
 "img": "slides/p-079.png",
@@ -630,7 +630,7 @@ window.DECK = [
 "number": 16,
 "backup": false,
 "speaker": "Mohamed Ramadan",
-"note": "One row per click. Floats have their own 32 registers in coprocessor 1, and their own scratch register $f30 (like $t9 for integers). Adding from memory looks the same: one load, one add. Compare is the interesting row: for integers we had to invent a flag ($t8), but the FPU already has one: c.lt.s sets it and bc1t reads it, exactly like x86 cmp and jl. A float constant costs 3 instructions because MIPS has no immediate floats. And sin has no instruction at all, so it calls a helper. Next slide: how that helper computes sin."
+"note": "One row per click. Floats look like integers. Compare: the FPU already has a real flag (c.lt.s, bc1t). sin has no instruction, so it calls a helper. Next: how that helper works."
 },
 {
 "img": "slides/p-080.png",
@@ -638,7 +638,7 @@ window.DECK = [
 "number": 17,
 "backup": false,
 "speaker": "Mohamed Ramadan",
-"note": "Walk x = 10 through the three steps, one click each. Step 2 uses -pi - x because -2.566 is below -pi/2 (above pi/2 it would be pi - x). x87 had fsin as one instruction: a textbook CISC example. The numbers are measured in MARS on 4000 points against numpy. These are the helpers in PR #23. Next: how we found the coefficients."
+"note": "Taylor alone breaks far from 0. Fix: bring x close to 0 first, then use the polynomial. Walk x = 10 through the 3 steps."
 },
 {
 "img": "slides/p-081.png",
@@ -646,7 +646,7 @@ window.DECK = [
 "number": 17,
 "backup": false,
 "speaker": "Mohamed Ramadan",
-"note": "Walk x = 10 through the three steps, one click each. Step 2 uses -pi - x because -2.566 is below -pi/2 (above pi/2 it would be pi - x). x87 had fsin as one instruction: a textbook CISC example. The numbers are measured in MARS on 4000 points against numpy. These are the helpers in PR #23. Next: how we found the coefficients."
+"note": "Taylor alone breaks far from 0. Fix: bring x close to 0 first, then use the polynomial. Walk x = 10 through the 3 steps."
 },
 {
 "img": "slides/p-082.png",
@@ -654,7 +654,7 @@ window.DECK = [
 "number": 17,
 "backup": false,
 "speaker": "Mohamed Ramadan",
-"note": "Walk x = 10 through the three steps, one click each. Step 2 uses -pi - x because -2.566 is below -pi/2 (above pi/2 it would be pi - x). x87 had fsin as one instruction: a textbook CISC example. The numbers are measured in MARS on 4000 points against numpy. These are the helpers in PR #23. Next: how we found the coefficients."
+"note": "Taylor alone breaks far from 0. Fix: bring x close to 0 first, then use the polynomial. Walk x = 10 through the 3 steps."
 },
 {
 "img": "slides/p-083.png",
@@ -662,7 +662,7 @@ window.DECK = [
 "number": 17,
 "backup": false,
 "speaker": "Mohamed Ramadan",
-"note": "Walk x = 10 through the three steps, one click each. Step 2 uses -pi - x because -2.566 is below -pi/2 (above pi/2 it would be pi - x). x87 had fsin as one instruction: a textbook CISC example. The numbers are measured in MARS on 4000 points against numpy. These are the helpers in PR #23. Next: how we found the coefficients."
+"note": "Taylor alone breaks far from 0. Fix: bring x close to 0 first, then use the polynomial. Walk x = 10 through the 3 steps."
 },
 {
 "img": "slides/p-084.png",
@@ -670,7 +670,7 @@ window.DECK = [
 "number": 17,
 "backup": false,
 "speaker": "Mohamed Ramadan",
-"note": "Walk x = 10 through the three steps, one click each. Step 2 uses -pi - x because -2.566 is below -pi/2 (above pi/2 it would be pi - x). x87 had fsin as one instruction: a textbook CISC example. The numbers are measured in MARS on 4000 points against numpy. These are the helpers in PR #23. Next: how we found the coefficients."
+"note": "Taylor alone breaks far from 0. Fix: bring x close to 0 first, then use the polynomial. Walk x = 10 through the 3 steps."
 },
 {
 "img": "slides/p-085.png",
@@ -678,7 +678,7 @@ window.DECK = [
 "number": 17,
 "backup": false,
 "speaker": "Mohamed Ramadan",
-"note": "Walk x = 10 through the three steps, one click each. Step 2 uses -pi - x because -2.566 is below -pi/2 (above pi/2 it would be pi - x). x87 had fsin as one instruction: a textbook CISC example. The numbers are measured in MARS on 4000 points against numpy. These are the helpers in PR #23. Next: how we found the coefficients."
+"note": "Taylor alone breaks far from 0. Fix: bring x close to 0 first, then use the polynomial. Walk x = 10 through the 3 steps."
 },
 {
 "img": "slides/p-086.png",
@@ -686,7 +686,7 @@ window.DECK = [
 "number": 18,
 "backup": false,
 "speaker": "Mohamed Ramadan",
-"note": "Both graphs show how far the polynomial is from the real sin, on [0, pi/2]. Click 1: Taylor is built to be perfect at 0, so its error is almost zero at the start and all of it piles up at pi/2. Click 2: the method is called minimax: it changes the coefficients a tiny bit (for example -0.16666667 becomes -0.16666660) so the error goes up and down evenly; no bump is bigger than the others. Click 3: the same 5 multiplies and 4 adds, 570 times less error, below one float step. (That is the polynomial alone; once the math runs in single floats, rounding adds about 1e-7, so the final result is about 25 times more accurate than Taylor.) Sollya is only the tool we used to compute them (free software made for exactly this). If asked how it works: Remez&#x27;s method: pick a few points, choose coefficients so the error there is +E, -E, +E..., move the points to where the error is really highest, repeat until all bumps are equal (4 rounds for our sin). Chebyshev proved that equal bumps is the best possible. fpminimax also keeps each coefficient a single float. Command in rt/sin.s. exp: same method, 9.2e-8. Handoff: &quot;...so how much work does one line hide? Mohamed has the answer.&quot;"
+"note": "Click 1: Taylor is perfect at 0, so its error piles up at the end. Click 2: minimax spreads the error evenly. Click 3: same work, 570 times less error. Sollya is just the tool that computed it. Handoff: &quot;...so how much work does one line hide? Mohamed has the answer.&quot;"
 },
 {
 "img": "slides/p-087.png",
@@ -694,7 +694,7 @@ window.DECK = [
 "number": 18,
 "backup": false,
 "speaker": "Mohamed Ramadan",
-"note": "Both graphs show how far the polynomial is from the real sin, on [0, pi/2]. Click 1: Taylor is built to be perfect at 0, so its error is almost zero at the start and all of it piles up at pi/2. Click 2: the method is called minimax: it changes the coefficients a tiny bit (for example -0.16666667 becomes -0.16666660) so the error goes up and down evenly; no bump is bigger than the others. Click 3: the same 5 multiplies and 4 adds, 570 times less error, below one float step. (That is the polynomial alone; once the math runs in single floats, rounding adds about 1e-7, so the final result is about 25 times more accurate than Taylor.) Sollya is only the tool we used to compute them (free software made for exactly this). If asked how it works: Remez&#x27;s method: pick a few points, choose coefficients so the error there is +E, -E, +E..., move the points to where the error is really highest, repeat until all bumps are equal (4 rounds for our sin). Chebyshev proved that equal bumps is the best possible. fpminimax also keeps each coefficient a single float. Command in rt/sin.s. exp: same method, 9.2e-8. Handoff: &quot;...so how much work does one line hide? Mohamed has the answer.&quot;"
+"note": "Click 1: Taylor is perfect at 0, so its error piles up at the end. Click 2: minimax spreads the error evenly. Click 3: same work, 570 times less error. Sollya is just the tool that computed it. Handoff: &quot;...so how much work does one line hide? Mohamed has the answer.&quot;"
 },
 {
 "img": "slides/p-088.png",
@@ -702,7 +702,7 @@ window.DECK = [
 "number": 18,
 "backup": false,
 "speaker": "Mohamed Ramadan",
-"note": "Both graphs show how far the polynomial is from the real sin, on [0, pi/2]. Click 1: Taylor is built to be perfect at 0, so its error is almost zero at the start and all of it piles up at pi/2. Click 2: the method is called minimax: it changes the coefficients a tiny bit (for example -0.16666667 becomes -0.16666660) so the error goes up and down evenly; no bump is bigger than the others. Click 3: the same 5 multiplies and 4 adds, 570 times less error, below one float step. (That is the polynomial alone; once the math runs in single floats, rounding adds about 1e-7, so the final result is about 25 times more accurate than Taylor.) Sollya is only the tool we used to compute them (free software made for exactly this). If asked how it works: Remez&#x27;s method: pick a few points, choose coefficients so the error there is +E, -E, +E..., move the points to where the error is really highest, repeat until all bumps are equal (4 rounds for our sin). Chebyshev proved that equal bumps is the best possible. fpminimax also keeps each coefficient a single float. Command in rt/sin.s. exp: same method, 9.2e-8. Handoff: &quot;...so how much work does one line hide? Mohamed has the answer.&quot;"
+"note": "Click 1: Taylor is perfect at 0, so its error piles up at the end. Click 2: minimax spreads the error evenly. Click 3: same work, 570 times less error. Sollya is just the tool that computed it. Handoff: &quot;...so how much work does one line hide? Mohamed has the answer.&quot;"
 },
 {
 "img": "slides/p-089.png",
@@ -710,7 +710,7 @@ window.DECK = [
 "number": 19,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Back to the opening question, now with numbers. fsin: the template is 7 instructions and the helper 58 (53 to 55 run per call). The work moves into the decoder (x86) or into cmips (us). Table: lines with an instruction; CISC code size from our size model (like x86 encoding), MIPS size = 4 bytes per instruction MARS assembles; executed = MARS ic. CISC style is half the code, but runs 23 to 27% more instructions. That is why x86 keeps the CISC instructions for the programmer but splits them into simple steps inside the chip. If asked &quot;so hand-written MIPS is better?&quot;: faster, yes (fewer instructions run); smaller, no. Why it runs fewer: a template is generic, so add sum, $t2 loads sum, adds and stores it back every time it runs. A person keeps sum in a register for the whole loop and stores it once at the end. -O1 removes some of this (a store then a load of the same address), but it cannot plan across a whole loop like a person. This is not a weakness of the tool: it is the CISC/RISC trade-off itself."
+"note": "One fsin line runs about 60 instructions. CISC: half the code, but 23 to 27% more instructions run. If asked &quot;is hand-written better?&quot;: faster yes, smaller no. A person keeps values in registers; a template reloads them. That is the CISC/RISC trade-off."
 },
 {
 "img": "slides/p-090.png",
@@ -718,7 +718,7 @@ window.DECK = [
 "number": 19,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Back to the opening question, now with numbers. fsin: the template is 7 instructions and the helper 58 (53 to 55 run per call). The work moves into the decoder (x86) or into cmips (us). Table: lines with an instruction; CISC code size from our size model (like x86 encoding), MIPS size = 4 bytes per instruction MARS assembles; executed = MARS ic. CISC style is half the code, but runs 23 to 27% more instructions. That is why x86 keeps the CISC instructions for the programmer but splits them into simple steps inside the chip. If asked &quot;so hand-written MIPS is better?&quot;: faster, yes (fewer instructions run); smaller, no. Why it runs fewer: a template is generic, so add sum, $t2 loads sum, adds and stores it back every time it runs. A person keeps sum in a register for the whole loop and stores it once at the end. -O1 removes some of this (a store then a load of the same address), but it cannot plan across a whole loop like a person. This is not a weakness of the tool: it is the CISC/RISC trade-off itself."
+"note": "One fsin line runs about 60 instructions. CISC: half the code, but 23 to 27% more instructions run. If asked &quot;is hand-written better?&quot;: faster yes, smaller no. A person keeps values in registers; a template reloads them. That is the CISC/RISC trade-off."
 },
 {
 "img": "slides/p-091.png",
@@ -726,7 +726,7 @@ window.DECK = [
 "number": 19,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Back to the opening question, now with numbers. fsin: the template is 7 instructions and the helper 58 (53 to 55 run per call). The work moves into the decoder (x86) or into cmips (us). Table: lines with an instruction; CISC code size from our size model (like x86 encoding), MIPS size = 4 bytes per instruction MARS assembles; executed = MARS ic. CISC style is half the code, but runs 23 to 27% more instructions. That is why x86 keeps the CISC instructions for the programmer but splits them into simple steps inside the chip. If asked &quot;so hand-written MIPS is better?&quot;: faster, yes (fewer instructions run); smaller, no. Why it runs fewer: a template is generic, so add sum, $t2 loads sum, adds and stores it back every time it runs. A person keeps sum in a register for the whole loop and stores it once at the end. -O1 removes some of this (a store then a load of the same address), but it cannot plan across a whole loop like a person. This is not a weakness of the tool: it is the CISC/RISC trade-off itself."
+"note": "One fsin line runs about 60 instructions. CISC: half the code, but 23 to 27% more instructions run. If asked &quot;is hand-written better?&quot;: faster yes, smaller no. A person keeps values in registers; a template reloads them. That is the CISC/RISC trade-off."
 },
 {
 "img": "slides/p-092.png",
@@ -734,7 +734,7 @@ window.DECK = [
 "number": 19,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Back to the opening question, now with numbers. fsin: the template is 7 instructions and the helper 58 (53 to 55 run per call). The work moves into the decoder (x86) or into cmips (us). Table: lines with an instruction; CISC code size from our size model (like x86 encoding), MIPS size = 4 bytes per instruction MARS assembles; executed = MARS ic. CISC style is half the code, but runs 23 to 27% more instructions. That is why x86 keeps the CISC instructions for the programmer but splits them into simple steps inside the chip. If asked &quot;so hand-written MIPS is better?&quot;: faster, yes (fewer instructions run); smaller, no. Why it runs fewer: a template is generic, so add sum, $t2 loads sum, adds and stores it back every time it runs. A person keeps sum in a register for the whole loop and stores it once at the end. -O1 removes some of this (a store then a load of the same address), but it cannot plan across a whole loop like a person. This is not a weakness of the tool: it is the CISC/RISC trade-off itself."
+"note": "One fsin line runs about 60 instructions. CISC: half the code, but 23 to 27% more instructions run. If asked &quot;is hand-written better?&quot;: faster yes, smaller no. A person keeps values in registers; a template reloads them. That is the CISC/RISC trade-off."
 },
 {
 "img": "slides/p-093.png",
@@ -742,7 +742,7 @@ window.DECK = [
 "number": 19,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Back to the opening question, now with numbers. fsin: the template is 7 instructions and the helper 58 (53 to 55 run per call). The work moves into the decoder (x86) or into cmips (us). Table: lines with an instruction; CISC code size from our size model (like x86 encoding), MIPS size = 4 bytes per instruction MARS assembles; executed = MARS ic. CISC style is half the code, but runs 23 to 27% more instructions. That is why x86 keeps the CISC instructions for the programmer but splits them into simple steps inside the chip. If asked &quot;so hand-written MIPS is better?&quot;: faster, yes (fewer instructions run); smaller, no. Why it runs fewer: a template is generic, so add sum, $t2 loads sum, adds and stores it back every time it runs. A person keeps sum in a register for the whole loop and stores it once at the end. -O1 removes some of this (a store then a load of the same address), but it cannot plan across a whole loop like a person. This is not a weakness of the tool: it is the CISC/RISC trade-off itself."
+"note": "One fsin line runs about 60 instructions. CISC: half the code, but 23 to 27% more instructions run. If asked &quot;is hand-written better?&quot;: faster yes, smaller no. A person keeps values in registers; a template reloads them. That is the CISC/RISC trade-off."
 },
 {
 "img": "slides/p-094.png",
@@ -750,7 +750,7 @@ window.DECK = [
 "number": 19,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Back to the opening question, now with numbers. fsin: the template is 7 instructions and the helper 58 (53 to 55 run per call). The work moves into the decoder (x86) or into cmips (us). Table: lines with an instruction; CISC code size from our size model (like x86 encoding), MIPS size = 4 bytes per instruction MARS assembles; executed = MARS ic. CISC style is half the code, but runs 23 to 27% more instructions. That is why x86 keeps the CISC instructions for the programmer but splits them into simple steps inside the chip. If asked &quot;so hand-written MIPS is better?&quot;: faster, yes (fewer instructions run); smaller, no. Why it runs fewer: a template is generic, so add sum, $t2 loads sum, adds and stores it back every time it runs. A person keeps sum in a register for the whole loop and stores it once at the end. -O1 removes some of this (a store then a load of the same address), but it cannot plan across a whole loop like a person. This is not a weakness of the tool: it is the CISC/RISC trade-off itself."
+"note": "One fsin line runs about 60 instructions. CISC: half the code, but 23 to 27% more instructions run. If asked &quot;is hand-written better?&quot;: faster yes, smaller no. A person keeps values in registers; a template reloads them. That is the CISC/RISC trade-off."
 },
 {
 "img": "slides/p-095.png",
@@ -758,7 +758,7 @@ window.DECK = [
 "number": 20,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Everything from the talk on one small program. Pass 1 loads the library and our own .inst double (double a word in memory); pass 2 picks a template for each line by its kinds: add MI, double M (ours), mov RM, print_int R, exit. At -O0 that is 17 MIPS instructions. -O1: line 12 loads count right after line 11 stored it, so the load goes (it would be move $t9, $t9, a no-op), and line 13&#x27;s load becomes a move. 17 becomes 14, same output: (10 + 5) * 2 = 30. Our own template is optimized like the library ones. print_int and exit are shortened with &quot;/&quot; to fit. If there is time, run it live (commands in the backup slides)."
+"note": "Everything from the talk in one program. -O1 removes the waste: 17 instructions become 14, same output 30. If there is time, run it live (commands in the backup)."
 },
 {
 "img": "slides/p-096.png",
@@ -766,7 +766,7 @@ window.DECK = [
 "number": 20,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Everything from the talk on one small program. Pass 1 loads the library and our own .inst double (double a word in memory); pass 2 picks a template for each line by its kinds: add MI, double M (ours), mov RM, print_int R, exit. At -O0 that is 17 MIPS instructions. -O1: line 12 loads count right after line 11 stored it, so the load goes (it would be move $t9, $t9, a no-op), and line 13&#x27;s load becomes a move. 17 becomes 14, same output: (10 + 5) * 2 = 30. Our own template is optimized like the library ones. print_int and exit are shortened with &quot;/&quot; to fit. If there is time, run it live (commands in the backup slides)."
+"note": "Everything from the talk in one program. -O1 removes the waste: 17 instructions become 14, same output 30. If there is time, run it live (commands in the backup)."
 },
 {
 "img": "slides/p-097.png",
@@ -774,7 +774,7 @@ window.DECK = [
 "number": 20,
 "backup": false,
 "speaker": "Mohamed Emad",
-"note": "Everything from the talk on one small program. Pass 1 loads the library and our own .inst double (double a word in memory); pass 2 picks a template for each line by its kinds: add MI, double M (ours), mov RM, print_int R, exit. At -O0 that is 17 MIPS instructions. -O1: line 12 loads count right after line 11 stored it, so the load goes (it would be move $t9, $t9, a no-op), and line 13&#x27;s load becomes a move. 17 becomes 14, same output: (10 + 5) * 2 = 30. Our own template is optimized like the library ones. print_int and exit are shortened with &quot;/&quot; to fit. If there is time, run it live (commands in the backup slides)."
+"note": "Everything from the talk in one program. -O1 removes the waste: 17 instructions become 14, same output 30. If there is time, run it live (commands in the backup)."
 },
 {
 "img": "slides/p-098.png",
@@ -830,7 +830,7 @@ window.DECK = [
 "number": 26,
 "backup": true,
 "speaker": "Backup",
-"note": "Next: &quot;...and a template can even depend on the machine.&quot; All errors on this slide are real MARS 4.5 output. A macro is chosen by its name and the number of operands only, never by kind: with two 2-operand macros of one name, MARS uses the last one. And it pastes the operand text as is, so the x86 memory forms reach the assembler unchanged and fail."
+"note": "All errors are real MARS output. A macro is picked by name and operand count only, never by kind."
 },
 {
 "img": "slides/p-105.png",
@@ -838,7 +838,7 @@ window.DECK = [
 "number": 27,
 "backup": true,
 "speaker": "Backup",
-"note": "The size model was checked against MARS&#x27;s own dump; subi surprised us (2 instructions). Handoff: &quot;...so the output is correct, but it&#x27;s full of waste. Noran will show where it comes from.&quot;"
+"note": "The size model was checked against MARS&#x27;s own dump."
 },
 {
 "img": "slides/p-106.png",
