@@ -1,0 +1,356 @@
+<!doctype html>
+<!--
+  Presenter view for presentation.pdf. Data: slides.js and slides/ (made by
+  build.py). Open this file in Chromium or Firefox, press A to open the
+  audience window, put it on the projector and press F there. Press ? for
+  all keys.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>cmips: presenter</title>
+<style>
+  :root { --notes: 22px; --bg: #15171c; --panel: #1f2229; --line: #2e323b;
+          --text: #e6e6e6; --dim: #8b919c; --accent: #e8913a; --warn: #e05d4f; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+               font: 15px/1.4 system-ui, sans-serif; overflow: hidden; }
+  body { display: grid; grid-template-rows: auto 1fr; }
+
+  header { display: flex; align-items: center; gap: 18px; padding: 8px 14px;
+           background: var(--panel); border-bottom: 1px solid var(--line); }
+  #timer { font: 600 30px/1 ui-monospace, monospace; cursor: pointer; }
+  #timer.paused { color: var(--dim); }
+  #clock { font: 18px ui-monospace, monospace; color: var(--dim); }
+  #pos { font-size: 18px; }
+  #pos b { font-size: 22px; }
+  #speaker { color: var(--accent); font-weight: 600; }
+  .badge { padding: 2px 8px; border-radius: 4px; font-weight: 700; font-size: 13px; }
+  #black-badge { background: var(--warn); color: #fff; display: none; }
+  #aud-badge { background: #2d6a3e; color: #fff; }
+  #aud-badge.off { background: var(--line); color: var(--dim); }
+  #typed { color: var(--accent); font: 600 20px ui-monospace, monospace; }
+  .spacer { flex: 1; }
+  button { background: var(--line); color: var(--text); border: 0; border-radius: 4px;
+           padding: 6px 10px; font: inherit; cursor: pointer; }
+  button:hover { background: #3b404b; }
+
+  main { display: grid; grid-template-columns: minmax(0, 60fr) minmax(0, 40fr);
+         gap: 14px; padding: 14px; min-height: 0; }
+  .left { display: grid; grid-template-rows: auto 1fr; gap: 12px; min-height: 0; }
+  .right { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .slide { width: 100%; aspect-ratio: 16 / 9; background: #000; display: block;
+           object-fit: contain; border-radius: 4px; }
+  #cur { max-height: 62vh; outline: 2px solid var(--accent); }
+  .preview { position: relative; }
+  .preview .label { font-size: 13px; color: var(--dim); margin-bottom: 4px;
+                    display: flex; gap: 8px; align-items: center; }
+  .preview .label .new { color: var(--accent); font-weight: 600; }
+  .preview .label .handoff { background: var(--warn); color: #fff; }
+  .preview.empty .slide { visibility: hidden; }
+  .preview.empty::after { content: "end"; position: absolute; inset: 22px 0 0;
+                          display: grid; place-items: center; color: var(--dim); }
+  #notes { background: var(--panel); border-radius: 4px; padding: 12px 16px;
+           overflow: auto; font-size: var(--notes); line-height: 1.45;
+           white-space: pre-wrap; min-height: 0; }
+  #notes:empty::before { content: "no notes"; color: var(--dim); }
+  #mode { font-size: 13px; color: var(--dim); }
+
+  #overview, #help { position: fixed; inset: 0; background: rgba(10, 11, 14, .96);
+                     display: none; overflow: auto; padding: 24px; z-index: 10; }
+  #overview { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+              gap: 14px; align-content: start; }
+  #overview.on, #help.on { display: grid; }
+  #overview div { cursor: pointer; font-size: 13px; color: var(--dim); }
+  #overview div.here img { outline: 3px solid var(--accent); }
+  #overview img { width: 100%; aspect-ratio: 16 / 9; display: block; border-radius: 3px; }
+  #help { place-items: center; }
+  #help table { border-collapse: collapse; font-size: 17px; }
+  #help td { padding: 4px 16px; border-bottom: 1px solid var(--line); }
+  #help td:first-child { font-family: ui-monospace, monospace; color: var(--accent);
+                         text-align: right; }
+</style>
+</head>
+<body>
+<header>
+  <span id="timer" class="paused" title="T: start or pause, R: reset">00:00</span>
+  <span id="clock"></span>
+  <span id="pos"></span>
+  <span id="speaker"></span>
+  <span id="black-badge" class="badge">BLACK</span>
+  <span id="typed"></span>
+  <span class="spacer"></span>
+  <span id="aud-badge" class="badge off">no audience window</span>
+  <button id="b-aud">Audience (A)</button>
+  <button id="b-black">Black (B)</button>
+  <button id="b-ov">Overview (G)</button>
+  <button id="b-help">Keys (?)</button>
+</header>
+<main>
+  <div class="left">
+    <img id="cur" class="slide" alt="">
+    <div id="notes"></div>
+  </div>
+  <div class="right">
+    <div class="preview" id="pv1"><div class="label"></div><img class="slide" alt=""></div>
+    <div class="preview" id="pv2"><div class="label"></div><img class="slide" alt=""></div>
+    <div id="mode"></div>
+  </div>
+</main>
+<div id="overview"></div>
+<div id="help"><table>
+  <tr><td>→ ↓ Space PageDown</td><td>next click</td></tr>
+  <tr><td>← ↑ PageUp Backspace</td><td>previous click</td></tr>
+  <tr><td>N / P</td><td>next / previous slide (skip the clicks)</td></tr>
+  <tr><td>12 Enter</td><td>go to slide 12</td></tr>
+  <tr><td>Home / End</td><td>first / last page</td></tr>
+  <tr><td>A or F5</td><td>open the audience window (on the other screen if the browser can)</td></tr>
+  <tr><td>F</td><td>full screen (in the audience window: full screen there)</td></tr>
+  <tr><td>B or .</td><td>black audience screen</td></tr>
+  <tr><td>S</td><td>previews: next two clicks / next two slides</td></tr>
+  <tr><td>T / R</td><td>start or pause the timer / reset it</td></tr>
+  <tr><td>+ / −</td><td>notes text size</td></tr>
+  <tr><td>G</td><td>overview of all slides</td></tr>
+  <tr><td>Esc</td><td>close overview or this help</td></tr>
+</table></div>
+
+<script src="slides.js"></script>
+<script>
+"use strict";
+const D = window.DECK || [];
+const $ = id => document.getElementById(id);
+if (!D.length) document.body.innerHTML =
+  '<p style="padding:2em">No slides.js. Run <code>python3 presenter/build.py</code> in docs/ first.</p>';
+
+// ---- frames: the pages of each slide ----
+const frames = [];               // frames[k] = {pages: [...], backup}
+const frameOf = [];              // page index -> frame index
+D.forEach((p, i) => {
+  if (!frames.length || D[i - 1].frame !== p.frame) frames.push({ pages: [], backup: p.backup });
+  frames[frames.length - 1].pages.push(i);
+  frameOf[i] = frames.length - 1;
+});
+const mainCount = frames.filter(f => !f.backup).length;
+const shownTotal = Math.max(...D.filter(p => !p.backup).map(p => p.number));  // as in the footer
+frames.forEach(f => f.number = D[f.pages[0]].number);
+
+// ---- state (page and timer survive a reload) ----
+let idx = Math.min(Math.max(parseInt(location.hash.slice(1)) - 1 || 0, 0), D.length - 1);
+let mode = localStorage.getItem("pv-mode") || "clicks";
+let black = false, typed = "";
+let timer = JSON.parse(sessionStorage.getItem("pv-timer") || '{"acc":0,"start":null}');
+let notesPx = parseInt(localStorage.getItem("pv-notes")) || 22;
+let aud = null;
+
+function go(i) {
+  i = Math.min(Math.max(i, 0), D.length - 1);
+  if (i === idx) return;
+  if (timer.start === null && timer.acc === 0 && i > idx) toggleTimer();  // starts on the first click
+  idx = i;
+  render();
+}
+const nextFrame = d => {
+  const f = Math.min(Math.max(frameOf[idx] + d, 0), frames.length - 1);
+  go(frames[f].pages[0]);
+};
+
+// ---- drawing ----
+function preview(el, i, from) {
+  el.classList.toggle("empty", i === null);
+  const img = el.querySelector("img"), label = el.querySelector(".label");
+  if (i === null) { img.removeAttribute("src"); label.textContent = ""; return; }
+  img.src = D[i].img;
+  const f = frameOf[i], newSlide = f !== frameOf[from];
+  let txt = mode === "clicks"
+    ? (newSlide ? '<span class="new">new slide</span>' : "click")
+    : '<span class="new">slide ' + label_of(f) + "</span> (all clicks shown)";
+  if (newSlide && mode === "clicks") txt += " " + label_of(f);
+  if (D[i].speaker !== D[idx].speaker)
+    txt += ' <span class="badge handoff">hand off to ' + D[i].speaker + "</span>";
+  label.innerHTML = txt;
+}
+const label_of = f => frames[f].backup
+  ? "backup " + (f - mainCount + 1) : frames[f].number + "/" + shownTotal;
+
+function render() {
+  const p = D[idx], f = frameOf[idx], fr = frames[f];
+  $("cur").src = p.img;
+  $("notes").innerHTML = p.note;
+  $("notes").scrollTop = 0;
+  const click = fr.pages.indexOf(idx) + 1;
+  $("pos").innerHTML = (fr.backup ? "backup <b>" + (f - mainCount + 1) + "</b>"
+                                   : "slide <b>" + fr.number + "</b>/" + shownTotal)
+    + (fr.pages.length > 1 ? " &nbsp;click " + click + "/" + fr.pages.length : "")
+    + " &nbsp;<span style='color:var(--dim)'>page " + (idx + 1) + "/" + D.length + "</span>";
+  $("speaker").textContent = p.speaker;
+
+  let a, b;
+  if (mode === "clicks") {
+    a = idx + 1 < D.length ? idx + 1 : null;
+    b = idx + 2 < D.length ? idx + 2 : null;
+  } else {  // the next two slides, with all their clicks
+    const last = k => k < frames.length ? frames[k].pages[frames[k].pages.length - 1] : null;
+    a = last(f + 1); b = last(f + 2);
+  }
+  preview($("pv1"), a, idx);
+  preview($("pv2"), b, a === null ? idx : a);
+  $("mode").textContent = mode === "clicks"
+    ? "Previews: next two clicks (S: next two slides)"
+    : "Previews: next two slides (S: next two clicks)";
+
+  for (const k of [1, 2, 3]) if (idx + k < D.length) new Image().src = D[idx + k].img;
+  history.replaceState(null, "", "#" + (idx + 1));
+  $("overview").querySelectorAll("div").forEach((d, k) => d.classList.toggle("here", k === f));
+  drawAudience();
+}
+
+// ---- audience window ----
+function audOpen() { return aud && !aud.closed && aud.document.getElementById("s"); }
+function drawAudience() {
+  const ok = audOpen();
+  $("aud-badge").className = "badge" + (ok ? "" : " off");
+  $("aud-badge").textContent = ok ? "audience window on" : "no audience window";
+  $("black-badge").style.display = black ? "inline" : "none";
+  if (!ok) return;
+  aud.document.getElementById("s").src = new URL(D[idx].img, location.href).href;
+  aud.document.getElementById("k").style.display = black ? "block" : "none";
+}
+
+async function openAudience() {
+  let feat = "popup,width=1280,height=720", where = "";
+  if ("getScreenDetails" in window) {       // Chromium: find the other screen
+    try {
+      const sd = await window.getScreenDetails();
+      const s = sd.screens.find(x => x !== sd.currentScreen);
+      if (s) {
+        feat = `popup,left=${s.availLeft},top=${s.availTop},width=${s.availWidth},height=${s.availHeight}`;
+        where = s.label || "the other screen";
+      }
+    } catch (e) { /* no permission: open a normal window */ }
+  }
+  const w = window.open("", "cmips-audience", feat);
+  if (!w) { alert("The browser blocked the window. Press A again (and allow pop-ups for this page)."); return; }
+  aud = w;
+  const d = w.document;
+  d.open();
+  d.write(`<!doctype html><html><head><meta charset="utf-8"><title>cmips</title><style>
+    html,body{margin:0;height:100%;background:#000;overflow:hidden}
+    :root:fullscreen{cursor:none}
+    img{width:100%;height:100%;object-fit:contain;display:block}
+    #k{position:fixed;inset:0;background:#000;display:none}
+    #hint{position:fixed;left:0;right:0;bottom:0;padding:10px;background:#000c;color:#fff;
+      font:16px system-ui,sans-serif;text-align:center}
+    :root:fullscreen #hint{display:none}
+    </style></head><body><img id="s" alt=""><div id="k"></div>
+    <div id="hint">Move this window to the projector, then press F or double-click for full screen.
+    ${where ? "(Opened on " + where + ".)" : ""}</div></body></html>`);
+  d.close();
+  d.addEventListener("keydown", onKey);
+  d.addEventListener("dblclick", () => d.documentElement.requestFullscreen());
+  w.addEventListener("beforeunload", () => setTimeout(drawAudience, 100));
+  drawAudience();
+}
+setInterval(() => { if (aud && aud.closed) { aud = null; drawAudience(); } }, 1000);
+
+// ---- timer and clock ----
+function toggleTimer() {
+  if (timer.start === null) timer.start = Date.now();
+  else { timer.acc += Date.now() - timer.start; timer.start = null; }
+  sessionStorage.setItem("pv-timer", JSON.stringify(timer));
+  tick();
+}
+function resetTimer() {
+  timer = { acc: 0, start: null };
+  sessionStorage.setItem("pv-timer", JSON.stringify(timer));
+  tick();
+}
+const two = n => String(n).padStart(2, "0");
+function tick() {
+  const ms = timer.acc + (timer.start === null ? 0 : Date.now() - timer.start);
+  const s = Math.floor(ms / 1000);
+  $("timer").textContent = (s >= 3600 ? Math.floor(s / 3600) + ":" : "")
+    + two(Math.floor(s / 60) % 60) + ":" + two(s % 60);
+  $("timer").classList.toggle("paused", timer.start === null);
+  const now = new Date();
+  $("clock").textContent = two(now.getHours()) + ":" + two(now.getMinutes());
+}
+setInterval(tick, 250);
+
+// ---- notes size ----
+function notesSize(d) {
+  notesPx = Math.min(Math.max(notesPx + d, 12), 48);
+  document.documentElement.style.setProperty("--notes", notesPx + "px");
+  localStorage.setItem("pv-notes", notesPx);
+}
+
+// ---- overview ----
+function buildOverview() {
+  const ov = $("overview");
+  frames.forEach((fr, k) => {
+    const d = document.createElement("div");
+    d.innerHTML = `<img loading="lazy" src="${D[fr.pages[fr.pages.length - 1]].img}" alt="">${label_of(k)}`;
+    d.onclick = () => { go(fr.pages[0]); ov.classList.remove("on"); };
+    ov.appendChild(d);
+  });
+}
+function toggle(id) {
+  const on = !$(id).classList.contains("on");
+  $("overview").classList.remove("on"); $("help").classList.remove("on");
+  $(id).classList.toggle("on", on);
+}
+
+// ---- keys (from this window and from the audience window) ----
+function onKey(e) {
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  const k = e.key, doc = (e.target && e.target.ownerDocument) || document;
+  let used = true;
+  if (/^[0-9]$/.test(k)) { typed += k; $("typed").textContent = "go to " + typed; }
+  else if (k === "Enter" && typed) {
+    const n = parseInt(typed); typed = ""; $("typed").textContent = "";
+    const fr = frames.find(x => !x.backup && x.number === n);  // the number in the footer
+    if (fr) go(fr.pages[0]);
+  }
+  else if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(k)) go(idx + 1);
+  else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(k)) go(idx - 1);
+  else if (k === "n" || k === "N") nextFrame(1);
+  else if (k === "p" || k === "P") nextFrame(-1);
+  else if (k === "Home") go(0);
+  else if (k === "End") go(D.length - 1);
+  else if (k === "a" || k === "A" || k === "F5") openAudience();
+  else if (k === "f" || k === "F") {
+    if (doc.fullscreenElement) doc.exitFullscreen(); else doc.documentElement.requestFullscreen();
+  }
+  else if (k === "b" || k === "B" || k === ".") { black = !black; drawAudience(); }
+  else if (k === "s" || k === "S") { mode = mode === "clicks" ? "slides" : "clicks";
+                                     localStorage.setItem("pv-mode", mode); render(); }
+  else if (k === "t" || k === "T") toggleTimer();
+  else if (k === "r" || k === "R") resetTimer();
+  else if (k === "+" || k === "=") notesSize(2);
+  else if (k === "-" || k === "_") notesSize(-2);
+  else if (k === "g" || k === "G") toggle("overview");
+  else if (k === "?" || k === "h" || k === "H") toggle("help");
+  else if (k === "Escape") { $("overview").classList.remove("on"); $("help").classList.remove("on");
+                             typed = ""; $("typed").textContent = ""; }
+  else used = false;
+  if (used) e.preventDefault();
+}
+
+if (D.length) {
+  document.addEventListener("keydown", onKey);
+  $("b-aud").onclick = openAudience;
+  $("b-black").onclick = () => { black = !black; drawAudience(); };
+  $("b-ov").onclick = () => toggle("overview");
+  $("b-help").onclick = () => toggle("help");
+  $("timer").onclick = toggleTimer;
+  $("help").onclick = () => toggle("help");
+  document.querySelectorAll("button").forEach(b => b.addEventListener("keydown", e => {
+    if (e.key === " " || e.key === "Enter") e.preventDefault();  // keys go to the slides, not the button
+  }));
+  notesSize(0);
+  buildOverview();
+  tick();
+  render();
+}
+</script>
+</body>
+</html>
